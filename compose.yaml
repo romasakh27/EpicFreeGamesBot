@@ -1,0 +1,7 @@
+﻿services:
+  epicfreegamesbot.api:
+    image: epicfreegamesbot.api
+    build:
+      context: .
+      dockerfile: EpicFreeGamesBot.API/Dockerfile
+

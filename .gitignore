@@ -3,6 +3,9 @@
 ##
 ## Get latest from `dotnet new gitignore`
 
+# custom files
+ProjectPlan.txt
+
 # dotenv files
 .env
 

@@ -1,6 +1,4 @@
 version: 2
-authtoken: ${Ngrok__AuthToken}
-api_key: ${Ngrok__Apikey}
 update: true
 log: stdout
 

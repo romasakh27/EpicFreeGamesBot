@@ -24,11 +24,14 @@ services:
     image: ngrok/ngrok:latest
     container_name: ngrok
     restart: unless-stopped
-    command:
-      - "start"
-      - "--all"
-      - "--config"
-      - "/etc/ngrok.yml"
+    command: >
+      start
+      --authtoken ${NGROK_AUTHTOKEN}
+      --config /etc/ngrok.yml
+      --all
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
+      NGROK_APIKEY: ${NGROK_APIKEY}
     volumes:
       - ./ngrok.yml:/etc/ngrok.yml:ro
     ports:

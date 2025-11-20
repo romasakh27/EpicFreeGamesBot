@@ -12,6 +12,8 @@ public static class ServiceExtensions
         SetCorsPolicy(services, configuration);
 
         ConfigureTelegramBotClient(services, configuration);
+
+        ConfigureHttpClient(services);
         
         return services;
     }
@@ -39,5 +41,14 @@ public static class ServiceExtensions
         }
 
         services.AddSingleton<ITelegramBotClient>(new TelegramBotClient(botToken));
+    }
+
+    private static void ConfigureHttpClient(IServiceCollection services)
+    {
+        services.AddHttpClient("EpicGamesApi", client =>
+        {
+            client.BaseAddress = new Uri("https://store-site-backend-static-ipv4.ak.epicgames.com/");
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
     }
 }

@@ -1,3 +1,6 @@
+using EpicFreeGamesBot.API.Models;
+using Telegram.Bot;
+
 namespace EpicFreeGamesBot.API.Extentions;
 
 public static class ServiceExtensions
@@ -6,7 +9,9 @@ public static class ServiceExtensions
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        SetCorsPolicy(services, configuration);   
+        SetCorsPolicy(services, configuration);
+
+        ConfigureTelegramBotClient(services, configuration);
         
         return services;
     }
@@ -22,5 +27,17 @@ public static class ServiceExtensions
                     .AllowAnyMethod();
             });
         });
+    }
+    
+    private static void ConfigureTelegramBotClient(IServiceCollection services, IConfiguration configuration)
+    {
+        var botToken = configuration.GetSection(nameof(TelegramConstant)).Get<TelegramConstant>()?.BotToken;
+
+        if (string.IsNullOrEmpty(botToken))
+        {
+            throw new InvalidOperationException("Bot token is not configured.");
+        }
+
+        services.AddSingleton<ITelegramBotClient>(new TelegramBotClient(botToken));
     }
 }

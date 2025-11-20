@@ -1,0 +1,11 @@
+version: 2
+authtoken: ${Ngrok__AuthToken}
+api_key: ${Ngrok__Apikey}
+update: true
+log: stdout
+
+tunnels:
+  nginx_proxy:
+    addr: nginx-proxy-manager:80
+    proto: http
+    domain: gator-guiding-chimp.ngrok-free.app

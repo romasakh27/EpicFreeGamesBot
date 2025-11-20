@@ -1,7 +1,40 @@
-﻿services:
+﻿networks:
+  epic_free_games_bot_network:
+    driver: bridge
+  localnginx_default:
+    external: true
+
+services:
   epicfreegamesbot.api:
-    image: epicfreegamesbot.api
+    image: ${DOCKER_REGISTRY-}epic_free_games_bot.api
+    container_name: epic_free_games_bot
+    restart: always
     build:
       context: .
       dockerfile: EpicFreeGamesBot.API/Dockerfile
-
+    environment:
+      - TelegramConstant__BotToken=${TelegramConstant__BotToken}
+    ports:
+      - "8080:8080"
+    networks:
+      - epic_free_games_bot_network
+      - localnginx_default
+    
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: ngrok
+    restart: unless-stopped
+    command:
+      - "start"
+      - "--all"
+      - "--config"
+      - "/etc/ngrok.yml"
+    volumes:
+      - ./ngrok.yml:/etc/ngrok.yml:ro
+    ports:
+      - "4040:4040"
+    networks:
+      - epic_free_games_bot_network
+      - localnginx_default
+    depends_on:
+      - epicfreegamesbot.api

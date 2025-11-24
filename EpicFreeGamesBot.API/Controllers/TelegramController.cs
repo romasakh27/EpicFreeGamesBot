@@ -73,50 +73,138 @@ public class TelegramController : ControllerBase
             }
         }
     
-        var games = freeGames.Select(game => new GameDTO()
+        // var games = freeGames.Select(game => new GameDTO()
+        // {
+        //     Title =  game.GetProperty("title").GetString(),
+        //     
+        //     TallImageUrl = game
+        //         .GetProperty("keyImages")
+        //         .EnumerateArray()
+        //         .FirstOrDefault(img => img.TryGetProperty("type", out var t) && t.GetString() == "OfferImageTall")
+        //         .GetProperty("url")
+        //         .GetString(),
+        //     
+        //     PageSlug = game
+        //         .GetProperty("offerMappings")[0]
+        //         .GetProperty("pageSlug")
+        //         .GetString(),
+        //     
+        //     DiscountPrice = game
+        //         .GetProperty("price")
+        //         .GetProperty("totalPrice")
+        //         .GetProperty("discountPrice")
+        //         .GetDecimal(),
+        //     
+        //     StartDate = game
+        //         .GetProperty("promotions")
+        //         .GetProperty("promotionalOffers")[0]
+        //         .GetProperty("promotionalOffers")[0]
+        //         .GetProperty("startDate")
+        //         .GetDateTime(),
+        //     
+        //     EndDate = game
+        //         .GetProperty("promotions")
+        //         .GetProperty("promotionalOffers")[0]
+        //         .GetProperty("promotionalOffers")[0]
+        //         .GetProperty("endDate")
+        //         .GetDateTime()
+        // }).ToList();
+        
+        var games = freeGames.Select(game =>
         {
-            Title =  game.GetProperty("title").GetString(),
-            
-            TallImageUrl = game
-                .GetProperty("keyImages")
-                .EnumerateArray()
-                .FirstOrDefault(img => img.TryGetProperty("type", out var t) && t.GetString() == "OfferImageTall")
-                .GetProperty("url")
-                .GetString(),
-            
-            // PageSlug = game
-            //     .GetProperty("offerMappings")[0]
-            //     .GetProperty("pageSlug")
-            //     .GetString(),
-            
-            DiscountPrice = game
-                .GetProperty("price")
-                .GetProperty("totalPrice")
-                .GetProperty("discountPrice")
-                .GetDecimal(),
-            
-            // StartDate = game
-            //     .GetProperty("promotions")
-            //     .GetProperty("promotionalOffers")[0]
-            //     .GetProperty("promotionalOffers")[0]
-            //     .GetProperty("startDate")
-            //     .GetDateTime(),
-            //
-            // EndDate = game
-            //     .GetProperty("promotions")
-            //     .GetProperty("promotionalOffers")[0]
-            //     .GetProperty("promotionalOffers")[0]
-            //     .GetProperty("endDate")
-            //     .GetDateTime()
+            string? pageSlug = null;
+            DateTime? startDate = null;
+            DateTime? endDate = null;
+            var tashkentTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Tashkent");
+        
+            // ---------- PageSlug ----------
+            if (game.TryGetProperty("offerMappings", out var mappings) &&
+                mappings.ValueKind == JsonValueKind.Array &&
+                mappings.GetArrayLength() > 0 &&
+                mappings[0].TryGetProperty("pageSlug", out var ps))
+            {
+                pageSlug = ps.GetString();
+            }
+            else if (game.TryGetProperty("catalogNs", out var ns) &&
+                     ns.TryGetProperty("mappings", out var nsMap) &&
+                     nsMap.ValueKind == JsonValueKind.Array &&
+                     nsMap.GetArrayLength() > 0 &&
+                     nsMap[0].TryGetProperty("pageSlug", out var ps2))
+            {
+                pageSlug = ps2.GetString();
+            }
+        
+            // ---------- StartDate / EndDate ----------
+            if (game.TryGetProperty("promotions", out var promotions))
+            {
+                // список всех массивов, где могут быть скидки
+                var promoArrays = new List<JsonElement>();
+
+                if (promotions.TryGetProperty("promotionalOffers", out var active) &&
+                    active.ValueKind == JsonValueKind.Array)
+                    promoArrays.Add(active);
+
+                if (promotions.TryGetProperty("upcomingPromotionalOffers", out var upcoming) &&
+                    upcoming.ValueKind == JsonValueKind.Array)
+                    promoArrays.Add(upcoming);
+
+                // ищем discountPercentage == 0
+                foreach (var promoGroup in promoArrays)
+                {
+                    foreach (var container in promoGroup.EnumerateArray())
+                    {
+                        if (!container.TryGetProperty("promotionalOffers", out var offers))
+                            continue;
+
+                        foreach (var offer in offers.EnumerateArray())
+                        {
+                            if (offer.TryGetProperty("discountSetting", out var ds) &&
+                                ds.TryGetProperty("discountPercentage", out var perc) &&
+                                perc.GetInt32() == 0)
+                            {
+                                var startUtc = offer.GetProperty("startDate").GetDateTime();
+                                var endUtc = offer.GetProperty("endDate").GetDateTime();
+
+                                // Переводим в Ташкент
+                                startDate = TimeZoneInfo.ConvertTimeFromUtc(startUtc, tashkentTimeZone);
+                                endDate = TimeZoneInfo.ConvertTimeFromUtc(endUtc, tashkentTimeZone);
+                                break; // выходим из всех циклов
+                            }
+                        }
+                    }
+                }
+            }
+        
+            return new GameDTO()
+            {
+                Title = game.GetProperty("title").GetString(),
+                
+                TallImageUrl = game
+                    .GetProperty("keyImages")
+                    .EnumerateArray()
+                    .FirstOrDefault(img => img.TryGetProperty("type", out var t) && t.GetString() == "OfferImageTall")
+                    .GetProperty("url")
+                    .GetString(),
+        
+                PageSlug = pageSlug,
+                DiscountPrice = game
+                    .GetProperty("price")
+                    .GetProperty("totalPrice")
+                    .GetProperty("discountPrice")
+                    .GetDecimal(),
+        
+                StartDate = startDate,
+                EndDate = endDate
+            };
         }).ToList();
         
         foreach (var game in games)
         {
             var messageText1 = $"""
-                *Title: {game.Title}*
+                <b>Title: {game.Title}</b>
                 PageSlug: {game.PageSlug}
                 DiscountPrice: {game.DiscountPrice}
-                StartDate: {game.StartDate}\
+                StartDate: {game.StartDate}
                 EndDate: {game.EndDate}
                 """;
             
@@ -124,7 +212,7 @@ public class TelegramController : ControllerBase
                 chatId.Value,
                 game.TallImageUrl!,
                 messageText1,
-                ParseMode.MarkdownV2);
+                ParseMode.Html);
         }
     }
 }

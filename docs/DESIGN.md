@@ -156,6 +156,7 @@ public class UserStatus : Enumeration
 - UserApproved
 - UserRejected
 - GameAddedToLibrary
+- DameDeletedFromLibrary
 
 ---
 
@@ -255,4 +256,18 @@ public class UserStatus : Enumeration
 
 **Описание:** Получить список пользователей со статусом Pending
 
-****
+**Интерфейс:**
+```
+ID: 12345
+Name, @UserName
+Дата регистрации: 01.01.2025
+[✅Одобрить][❌Отклонить]
+```
+
+#### 4.2.2 approve
+**Тип:** CallbackQuery
+
+**Описание:** Одобрить пользователя
+
+**Флоу:**
+1. 

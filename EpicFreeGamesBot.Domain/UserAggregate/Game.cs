@@ -6,7 +6,7 @@ public class Game : Entity
 {
     public Game() { }
 
-    public Game(
+    private Game(
         string title,
         string? imageUrl,
         string? pageSlug)

@@ -32,6 +32,6 @@ public class TelegramInfo : ValueObject
     protected override IEnumerable<object?> GetEqualityComponents()
     {
         yield return ChatId;
-        yield return UserName;
+        yield return UserName ?? string.Empty;
     }
 }

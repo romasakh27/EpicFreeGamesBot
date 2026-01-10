@@ -14,9 +14,7 @@ public class User : Entity
         TelegramInfo telegram, 
         UserRole role,
         UserStatus status, 
-        string? currentCommand,
-        int? currentStep,
-        string? tempData,
+        DialogState state,
         DateTime createdAt,
         DateTime? approvedAt,
         DateTime? deletedAt)
@@ -25,9 +23,7 @@ public class User : Entity
         Telegram = telegram;
         Role = role;
         Status = status;
-        CurrentCommand = currentCommand;
-        CurrentStep = currentStep;
-        TempData = tempData;
+        State = state;
         CreatedAt = createdAt;
         ApprovedAt = approvedAt;
         DeletedAt = deletedAt;
@@ -40,9 +36,7 @@ public class User : Entity
     public UserRole Role { get; private set; }
     public UserStatus Status { get; private set; }
 
-    public string? CurrentCommand { get; private set; }
-    public int? CurrentStep { get; private set; }
-    public string? TempData { get; private set; }
+    public DialogState State { get; private set; }
 
     public DateTime CreatedAt { get; private set; }
     public DateTime? ApprovedAt { get; private set; }

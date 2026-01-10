@@ -14,19 +14,14 @@ public class User : Entity
         TelegramInfo telegram, 
         UserRole role,
         UserStatus status, 
-        DialogState state,
-        DateTime createdAt,
-        DateTime? approvedAt,
-        DateTime? deletedAt)
+        DialogState state)
     {
         Name = name;
         Telegram = telegram;
         Role = role;
         Status = status;
         State = state;
-        CreatedAt = createdAt;
-        ApprovedAt = approvedAt;
-        DeletedAt = deletedAt;
+        CreatedAt = DateTime.UtcNow;
     }
 
     public string Name { get; private set; }

@@ -9,7 +9,7 @@ public class User : Entity
 
     public User() { }
 
-    public User(
+    private User(
         string name, 
         TelegramInfo telegram, 
         UserRole role,

@@ -14,6 +14,8 @@ Telegram-бот для ежедневного уведомления польз�
 ### 1.3 Технологический стек
 - .NET 9
 - Telegram.Bot
+- Webhook
+- LongPolling
 - Entity Framework Core + Dapper + PostgreSQL
 - Quartz.NET (для фоновых задач)
 - ClosedXML (работа с Excel)
@@ -53,10 +55,12 @@ EpicGamesBot/
 |     |--Interfaces/
 |        |--IGameRepository.cs
 |        |--IUserRepository.cs
+|        |--IUserGameRepository.cs
 |     |--ValueObjects/
 |        |--UserRole.cs
 |        |--UserStatus.cs
 |     |--Game.cs
+|     |--UserGame.cs
 |     |--User.cs
 |
 |--EpicGamesBot.Infrastructure/
@@ -65,9 +69,11 @@ EpicGamesBot/
 |     |--Configurations/
 |        |--GameConfiguration.cs
 |        |--UserConfiguration.cs
+|        |--UserGameConfiguration.cs
 |     |--Migrations/
 |     |--Repositories/
 |        |--GameRepository.cs
+|        |--UserGameRepository.cs
 |        |--UserRepository.cs
 |     |--AppDbContext.cs
 |     |--UnitOfWork.cs
@@ -89,12 +95,13 @@ EpicGamesBot/
 
 #### User
 ```
-private readonly List<Game> _games = [];
+private readonly List<UserGame> _userGames = [];
 
 public Guid Id { get; private set; }
 public string Name { get; private set; }
-public string UserName { get; private set; }
-public long ChatId { get; private set; } 
+
+public TelegramInfo Telegram { get; private set; }
+
 public UserRole Role { get; private set; }
 public UserStatus Status { get; private set; }
 
@@ -106,19 +113,28 @@ public DateTime CreatedAt { get; private set; }
 public DateTime? ApprovedAt { get; private set; }
 public DateTime? DeletedAt { get; private set; }
 
-public IReadOnlyCollection<Game> Games => _games.AsReadOnly();
+public IReadOnlyCollection<UserGame> UserGame => _userGames.AsReadOnly();
 ```
 
 #### Game
 ```
 public Guid Id { get; private set; }
-public Guid UserId { get; private set; }
-public int OrderNumber { get; private set; }
 public string Title { get; private set; }
 public string? ImageUrl { get; private set; }
 public string? PageSlug { get; private set; }
 public DateTime CreatedAt { get; private set; }
+```
+
+#### UserGame
+```
+public Guid UserId { get; private set; }
 public User User { get; private set; }
+
+public Guid GameId { get; private set; }
+public Game Game { get; private set; }
+
+public int OrderNumber { get; private set; }
+public DateTime CreatedAt { get; private set; }
 ```
 
 ### 3.2 Value Objects
@@ -151,12 +167,47 @@ public class UserStatus : Enumeration
 }
 ```
 
+#### TelegramInfo
+```
+public class TelegramInfo : ValueObject
+{
+   public TelegramInfo() { }
+   
+   private TelegramInfo(long chatId, string userName) 
+   {
+       ChatId = chatId;
+       UserName = userName;
+   }
+   
+   public long ChatId { get; private set; } 
+   public string UserName { get; private set; }
+   
+   public static TelegramInfo Create(long chatId, string userName)
+   {
+      if (chatId <= 0)
+            throw new ArgumentException("ChatId must be positive", nameof(chatId));
+            
+      return new TelegramInfo(chatId, username ?? string.Empty);
+   }
+   
+   protected override IEnumerable<object?> GetEqualityComponents()
+   {
+      yield return ChatId;
+      yield return UserName;
+   }
+}
+```
+
 ### 3.3 Domain Events
 - UserRegistered
 - UserApproved
 - UserRejected
 - GameAddedToLibrary
-- DameDeletedFromLibrary
+- GameDeletedFromLibrary
+
+### 3.4 Jobs
+- CheckCurrentGames
+- OutboxPullMessage
 
 ---
 
@@ -191,9 +242,8 @@ public class UserStatus : Enumeration
 ```
 Доступные команды:
 /start - Начать работу
+/help - Список доступных команд
 Моя коллекция - Показать коллекцию игр
-Импорт - Загрузка игр в "Мою коллекцию" из Excel
-Экспорт - Экспорт "Моей коллекции" в Excel
 ```
 
 #### 4.1.3 Моя коллекция
@@ -230,24 +280,6 @@ public class UserStatus : Enumeration
 2. Inline кнопка (под каждой игрой): "Добавить в коллекцию"
 3. Отправить: "Игра {название} была успешно добавлена"
 
-#### 4.1.5 Импорт
-**Тип:** Message
-
-**Описание:** Загрузка игр в "Мою коллекцию" из Excel
-
-**Флоу:**
-1. Отправить шаблон Excel файла с кнопкой "Скачать шаблон"
-2. Ожидать файл от пользователя
-3. Валидация файла
-4. Импорт игр в БД
-5. Отчёт: "Добавлено: 25, Ошибок: 2"
-
-#### 4.1.6 Экспорт
-**Тип:** Message
-
-**Описание:** Экспорт "Моей коллекции" в Excel
-
-**Результат:** Отправить .xlsx файл
 
 ### 4.2 Административные
 
@@ -270,4 +302,117 @@ Name, @UserName
 **Описание:** Одобрить пользователя
 
 **Флоу:**
-1. 
+1. Администратор нажимает кнопку ✅ Одобрить у заявки
+2. Проверить:
+   - Пользователь существует
+   - Статус = Pending
+3. Обновить Пользователя:
+   - Status = Approved
+   - ApprovedAt = DateTime.UtcNow
+4. Сохранить изменения
+5. Опубликовать Domain Event UserApproved
+6. Ответы:
+   - Администратору:
+     ```
+     Пользователь @UserName успешно одобрен
+     ```
+   - Пользователю:
+     ```
+     🎉 Ваша заявка одобрена!
+     Добро пожаловать в Epic Free Games Bot
+     ```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+   
+#### 4.1.5 Импорт
+**Тип:** Message
+
+**Описание:** Загрузка игр в "Мою коллекцию" из Excel
+
+**Флоу:**
+1. Отправить шаблон Excel файла с кнопкой "Скачать шаблон"
+2. Ожидать файл от пользователя
+3. Валидация файла
+4. Импорт игр в БД
+5. Отчёт: "Добавлено: 25, Ошибок: 2"
+
+#### 4.1.6 Экспорт
+**Тип:** Message
+
+**Описание:** Экспорт "Моей коллекции" в Excel
+
+**Результат:** Отправить .xlsx файл

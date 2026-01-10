@@ -7,7 +7,9 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <Folder Include="UserAggregate\" />
+      <Folder Include="UserAggregate\Events\" />
+      <Folder Include="UserAggregate\Interfaces\" />
+      <Folder Include="UserAggregate\ValueObjects\" />
     </ItemGroup>
 
 </Project>

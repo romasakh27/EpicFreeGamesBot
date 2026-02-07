@@ -38,4 +38,18 @@ public class User : Entity
     public DateTime? DeletedAt { get; private set; }
 
     public IReadOnlyCollection<UserGame> UserGame => _userGames.AsReadOnly();
+
+    /*public static User Register(
+        string name,
+        long chatId,
+        string? userName)
+    {
+        if (string.IsNullOrEmpty(name))
+            throw new ArgumentException($"'{nameof(name)}' cannot be null or empty.", nameof(name));
+        
+        var telegram = TelegramInfo.Create(chatId, userName);
+        var role = UserRole.User;
+        
+        return new User()
+    }*/
 }

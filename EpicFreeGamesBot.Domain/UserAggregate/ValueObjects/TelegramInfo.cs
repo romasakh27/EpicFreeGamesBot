@@ -8,7 +8,7 @@ public class TelegramInfo : ValueObject
    
     private TelegramInfo(
         long chatId,
-        string userName) 
+        string? userName) 
     {
         ChatId = chatId;
         UserName = userName;
@@ -19,7 +19,7 @@ public class TelegramInfo : ValueObject
    
     public static TelegramInfo Create(
         long chatId, 
-        string userName)
+        string? userName)
     {
         if (chatId <= 0)
             throw new ArgumentException("ChatId must be positive", nameof(chatId));
@@ -28,7 +28,7 @@ public class TelegramInfo : ValueObject
             chatId,
             userName ?? string.Empty);
     }
-    
+
     protected override IEnumerable<object?> GetEqualityComponents()
     {
         yield return ChatId;

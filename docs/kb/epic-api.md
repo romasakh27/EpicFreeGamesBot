@@ -1,6 +1,9 @@
 # Epic Games API — что известно из кода
 
-Источник: `EpicFreeGamesBot.API/Controllers/TelegramController.cs` и `Extentions/ServiceExtensions.cs`.
+Источник: прототип, удалённый на этапе 0. Посмотреть его можно так:
+`git show b6246b6:EpicFreeGamesBot.API/Controllers/TelegramController.cs` и
+`git show b6246b6:EpicFreeGamesBot.API/Extentions/ServiceExtensions.cs`.
+Разбор переносится в `Infrastructure/Epic` на этапе 1 (DESIGN §5.1, §13).
 Официальной документации у этого эндпоинта нет; структура ниже — то, на что опирается код.
 
 ## Эндпоинт

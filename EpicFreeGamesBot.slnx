@@ -1,0 +1,22 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EpicFreeGamesBot.Application/EpicFreeGamesBot.Application.csproj" />
+    <Project Path="src/EpicFreeGamesBot.Domain/EpicFreeGamesBot.Domain.csproj" />
+    <Project Path="src/EpicFreeGamesBot.Host/EpicFreeGamesBot.Host.csproj" />
+    <Project Path="src/EpicFreeGamesBot.Infrastructure/EpicFreeGamesBot.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EpicFreeGamesBot.IntegrationTests/EpicFreeGamesBot.IntegrationTests.csproj" />
+    <Project Path="tests/EpicFreeGamesBot.UnitTests/EpicFreeGamesBot.UnitTests.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path=".dockerignore" />
+    <File Path=".env.example" />
+    <File Path=".github/workflows/ci.yml" />
+    <File Path="compose.yaml" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="src/EpicFreeGamesBot.Host/Dockerfile" />
+  </Folder>
+</Solution>

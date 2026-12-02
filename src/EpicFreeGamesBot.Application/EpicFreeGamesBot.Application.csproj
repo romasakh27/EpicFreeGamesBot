@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Сценарии (команды/запросы на Mediator) и порты появятся на этапе 1 (DESIGN.md §7.1, §12). -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\EpicFreeGamesBot.Domain\EpicFreeGamesBot.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

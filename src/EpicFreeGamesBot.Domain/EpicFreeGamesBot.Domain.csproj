@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Домен ни от чего не зависит (DESIGN.md §7.1). -->
+
+</Project>

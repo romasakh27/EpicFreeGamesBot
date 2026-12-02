@@ -1,71 +1,47 @@
 # Архитектура (фактическая)
 
-## Состав решения
+Целевая картина — [`docs/DESIGN.md`](../DESIGN.md) §7. Здесь — что реально есть в коде сейчас (после этапа 0).
+
+## Слои
 
 ```
-EpicFreeGamesBot.sln
-├─ EpicFreeGamesBot.API      (Microsoft.NET.Sdk.Web, net9.0)  — webhook-приложение
-├─ EpicFreeGamesBot.Domain   (Microsoft.NET.Sdk, net9.0)      — DDD-домен, НЕ подключён к API
-└─ Solution Items: compose.yaml
+Host  ──>  Infrastructure  ──>  Application  ──>  Domain
+(веб-хост, логи,   (EF Core + Npgsql,    (пока пусто)     (SeedWork)
+ health-эндпоинты)  проверка БД)
 ```
 
-Зависимостей между проектами нет (`ProjectReference` отсутствует). Тестовых проектов нет.
+Один процесс: `src/EpicFreeGamesBot.Host`. Бота, long polling, Quartz и API Mini App пока нет (этапы 1–2).
 
-## Поток обработки (как сейчас)
+## Конфигурация
 
-```
-Telegram ──HTTPS──> ngrok ──HTTP──> контейнер api:8080 ──> POST /api/webhook
-                                                          TelegramController.Post(Update)
-  1. update.Message == null → 400 BadRequest
-  2. SendMessage: "Привет {FirstName}. Добро пожаловать в бота!"
-  3. GET https://store-site-backend-static-ipv4.ak.epicgames.com/freeGamesPromotions?locale=ru&country=UZ&allowCountries=UZ
-  4. фильтр: price.totalPrice.discountPrice == 0
-  5. для каждой игры: собрать GameDTO (title, OfferImageTall, pageSlug, даты в Asia/Tashkent)
-  6. SendPhoto(картинка, HTML-подпись с Title/PageSlug/DiscountPrice/StartDate/EndDate)
-  7. 200 OK
-```
-
-Работа идёт синхронно внутри webhook-запроса. Любое сообщение (не только `/start`) запускает весь сценарий.
-Регистрация webhook в Telegram (`setWebhook`) в коде **не делается** — видимо, вручную или через ngrok-домен **[не проверено]**.
-
-## Конфигурация приложения (только имена, без значений)
-
-| Ключ | Где читается | Назначение |
+| Ключ | Откуда в проде | Назначение |
 |---|---|---|
-| `TelegramConstant:BotToken` (env: `TelegramConstant__BotToken`) | `Extentions/ServiceExtensions.cs:36` | Токен бота; если пуст — приложение падает на старте |
+| `ConnectionStrings:Postgres` (env `ConnectionStrings__Postgres`) | собирается в `compose.yaml` из `POSTGRES_*` в `.env` | БД. Пусто → приложение падает на старте с понятным сообщением |
+| `Serilog:MinimumLevel` | `appsettings*.json` хоста (без секретов) | Уровни логов |
 
-Секция биндится в класс `Models/TelegramConstant.cs`. Других ключей код не читает.
-`UserSecretsId` в csproj нет → user-secrets не используются; локально токен, видимо, берётся из `appsettings*.json` или переменных окружения **[не проверено, файлы не открывались]**.
+Локальная разработка: строку подключения задавать через `dotnet user-secrets` (проект Host) или переменную окружения. Порт — `http://localhost:5010` (профиль `http`).
 
-## DI / middleware (`Program.cs`, `ServiceExtensions.cs`)
+## Эндпоинты
 
-- `AddApiServices`: CORS default policy AllowAny*, singleton `ITelegramBotClient`, именованный HttpClient `"EpicGamesApi"` (BaseAddress = Epic backend, timeout 10 c).
-- Pipeline: Swagger + SwaggerUI (тёмная тема) **во всех окружениях** → HttpsRedirection → CORS → Authorization → Controllers.
-- Настройка JSON для Telegram.Bot (`services.ConfigureTelegramBot<...>()`) **не вызывается** — см. `issues.md`.
+| Путь | Ответ |
+|---|---|
+| `GET /health/live` | 200, если процесс жив (проверки не выполняются) |
+| `GET /health/ready` | 200, если доступна БД (`AddDbContextCheck`); иначе 503 |
 
-## Запуск
+## Логи
 
-- Локально: `launchSettings.json`, профиль `http` → `http://localhost:5010`, `ASPNETCORE_ENVIRONMENT=Development`.
-- Rider: есть run-конфигурации «EpicFreeGamesBot.API: http» и Docker (в `.idea`, она в `.gitignore`).
-- Docker: `EpicFreeGamesBot.API/Dockerfile` — стандартный многоэтапный шаблон VS/Rider (aspnet:9.0 / sdk:9.0), порт 8080, `USER $APP_UID`. Restore копирует только API csproj (Domain пока не нужен).
+Serilog: консоль (видно в `docker compose logs`) и файл `logs/app-YYYYMMDD.log` с ротацией по дням, 14 файлов.
+В контейнере каталог `/app/logs` вынесен в том `app_logs`. Запросы логируются через `UseSerilogRequestLogging`.
 
-## Docker Compose (`compose.yaml`)
+## Развёртывание
 
-| Сервис | Образ | Порты | Заметки |
-|---|---|---|---|
-| `epicfreegamesbot.api` | собирается из Dockerfile, имя `${DOCKER_REGISTRY-}epic_free_games_bot.api`, контейнер `epic_free_games_bot` | 8080:8080 | `restart: always`; токен из переменной окружения (`${...}`) |
-| `ngrok` | `ngrok/ngrok:latest` | 4040:4040 (инспектор) | `start --all --config /etc/ngrok.yml`; монтирует `./ngrok.yml`; переменные `NGROK_AUTHTOKEN`, `NGROK_APIKEY` из окружения |
+- `docker compose up -d --build` из корня. Нужен `.env` по шаблону `.env.example`.
+- `db`: `postgres:18-alpine`, данные в томе `db_data` (для PG 18 монтируется `/var/lib/postgresql`), healthcheck `pg_isready`. `app` стартует после того, как `db` здорова.
+- `app` публикуется только на `127.0.0.1:8080`, снаружи сервера недоступен.
+- Образ: многоэтапный, `sdk:10.0` → `aspnet:10.0`, непривилегированный пользователь `$APP_UID`.
 
-Сеть `epic_free_games_bot_network` (bridge). В закоммиченной версии сервисы также подключались к внешней сети
-`localnginx_default` (локальный nginx в другом compose-проекте); в рабочем дереве это **закомментировано и не закоммичено**.
+## CI (`.github/workflows/ci.yml`)
 
-Значения переменных для compose, судя по всему, лежат в корневом `.env` (в `.gitignore`, не открывался).
-
-## Целевая архитектура
-
-Подробно — в [`docs/DESIGN.md`](../DESIGN.md) (v2), раздел 7. Кратко:
-- `src/`: Domain ← Application ← Infrastructure ← Host, плюс `tests/` и `web/` (React Mini App);
-- long polling; Quartz; Mediator (MIT); PostgreSQL + EF Core;
-- Mini App: фронт на GitHub Pages, API через бесплатный ngrok-домен, авторизация через `initData`.
-
-Текущий webhook-контроллер, Swagger, CORS AllowAny и ngrok-конфиг с `--all` при переходе удаляются (DESIGN, раздел 13).
+На push в `main` и на каждый PR:
+1. **Build and test:** restore, build (Release, предупреждения = ошибки), `dotnet test` (интеграционные — с Docker на раннере).
+2. **Docker image and compose smoke test:** `.env` из шаблона с тестовым паролем, `docker compose up -d --build`, ожидание `/health/ready`, логи, `down -v`.

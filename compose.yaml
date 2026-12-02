@@ -45,6 +45,26 @@ services:
       timeout: 5s
       retries: 12
 
+  # Публичный HTTPS для API Mini App (DESIGN.md §2, §9): бесплатный постоянный домен ngrok.
+  # Бот работает через long polling и от туннеля не зависит.
+  # NGROK_UPSTREAM: на сервере — app:8080 (по умолчанию); локально, когда приложение запущено
+  # в Windows через dotnet run, — host.containers.internal:5010.
+  # Запускается только явно: podman compose --profile tunnel up -d ngrok
+  ngrok:
+    image: docker.io/ngrok/ngrok:3
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    command:
+      - http
+      - ${NGROK_UPSTREAM:-app:8080}
+      - --url=${NGROK_DOMAIN:-}
+      - --log=stdout
+    ports:
+      # Веб-интерфейс агента (инспектор запросов), только с этой машины.
+      - "127.0.0.1:4040:4040"
+
   # Ежедневный бэкап (DESIGN.md §7.4): pg_dump в ./backups, хранение 14 дней.
   # Восстановление — см. docs/kb/architecture.md.
   backup:

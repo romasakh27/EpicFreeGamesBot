@@ -1,9 +1,21 @@
 # Epic Games API — что известно из кода
 
-Источник: прототип, удалённый на этапе 0. Посмотреть его можно так:
-`git show b6246b6:EpicFreeGamesBot.API/Controllers/TelegramController.cs` и
-`git show b6246b6:EpicFreeGamesBot.API/Extentions/ServiceExtensions.cs`.
-Разбор переносится в `Infrastructure/Epic` на этапе 1 (DESIGN §5.1, §13).
+Текущая реализация: `src/EpicFreeGamesBot.Infrastructure/Epic/EpicPromotionsParser.cs` (разбор) и `EpicGamesClient.cs` (HTTP).
+Реальный ответ для тестов: `tests/EpicFreeGamesBot.UnitTests/Epic/Fixtures/free-games-2026-12-02.json`.
+Код прототипа, где разбор появился впервые: `git show b6246b6:EpicFreeGamesBot.API/Controllers/TelegramController.cs`.
+
+## Правила разбора (этап 1)
+
+1. **Раздача** — элемент с **активной** акцией (`promotions.promotionalOffers[].promotionalOffers[]`) с `discountPercentage == 0`. Берётся первая такая акция.
+2. **Проверка по цене:** если указана цена `price.totalPrice.discountPrice`, она должна быть 0.
+3. **Не раздачи:** будущие акции (`upcomingPromotionalOffers`) и скидки меньше 100%.
+4. **Опознание игры:** пара `namespace` + `id` элемента.
+5. **Slug:** `offerMappings[].pageSlug`, затем `catalogNs.mappings[].pageSlug`, затем `productSlug` без `/home`.
+6. **Постер:** `OfferImageTall`, затем `Thumbnail`, `DieselStoreFrontTall`, `OfferImageWide`, `DieselStoreFrontWide`, затем любой.
+7. **Ссылка в сообщении:** `https://store.epicgames.com/<locale>/p/<slug>`.
+8. **Пропуски и ошибки:** элемент без title, namespace или id пропускается. Если в ответе нет `data.Catalog.searchStore.elements`, бросается `JsonException`, и проверка считается неуспешной.
+
+В ответе от 2026-12-02 было 14 элементов, раздачами из них были 2: Bread and Fred (+ будущая скидка 40%) и Firestone (F2P с акцией 0%).
 Официальной документации у этого эндпоинта нет; структура ниже — то, на что опирается код.
 
 ## Эндпоинт

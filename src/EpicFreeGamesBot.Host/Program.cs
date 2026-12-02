@@ -1,3 +1,5 @@
+using EpicFreeGamesBot.Application;
+using EpicFreeGamesBot.Application.Bot.Commands;
 using EpicFreeGamesBot.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Serilog;
@@ -33,7 +35,15 @@ try
         }
     });
 
+    builder.Services.AddApplication();
     builder.Services.AddInfrastructure(builder.Configuration);
+
+    // Команды бота: один экземпляр обработчиков на апдейт (scope создаёт TelegramUpdateHandler).
+    builder.Services.AddMediator(options =>
+    {
+        options.ServiceLifetime = ServiceLifetime.Scoped;
+        options.Assemblies = [typeof(StartCommand)];
+    });
 
     var app = builder.Build();
 

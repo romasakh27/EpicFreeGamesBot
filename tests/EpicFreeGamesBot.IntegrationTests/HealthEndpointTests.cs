@@ -1,6 +1,4 @@
 using System.Net;
-using EpicFreeGamesBot.Infrastructure;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace EpicFreeGamesBot.IntegrationTests;
@@ -39,11 +37,5 @@ public class HealthEndpointTests(PostgresFixture postgres) : IClassFixture<Postg
     }
 
     private static WebApplicationFactory<Program> CreateFactory(string connectionString) =>
-        new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-        {
-            builder.UseEnvironment("Testing");
-            builder.UseSetting(
-                $"ConnectionStrings:{DependencyInjection.PostgresConnectionStringName}",
-                connectionString);
-        });
+        TestApp.CreateFactory(connectionString);
 }

@@ -14,6 +14,8 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Postgres: >-
         Host=db;Port=5432;Database=${POSTGRES_DB:?set POSTGRES_DB in .env};Username=${POSTGRES_USER:?set POSTGRES_USER in .env};Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # Пустой токен — бот выключен, остальное (проверка Epic, health) работает.
+      Telegram__BotToken: ${TELEGRAM_BOT_TOKEN:-}
     ports:
       # Только с самого сервера: наружу ничего не публикуем.
       - "127.0.0.1:8080:8080"
@@ -42,6 +44,37 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+
+  # Ежедневный бэкап (DESIGN.md §7.4): pg_dump в ./backups, хранение 14 дней.
+  # Восстановление — см. docs/kb/architecture.md.
+  backup:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      PGUSER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      BACKUP_RETENTION_DAYS: "14"
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          file="/backups/$${PGDATABASE}-$$(date -u +%Y%m%d-%H%M%S).dump"
+          if pg_dump --format=custom --file="$$file.tmp" && mv "$$file.tmp" "$$file"; then
+            echo "backup created: $$file"
+          else
+            echo "backup failed" >&2
+            rm -f "$$file.tmp"
+          fi
+          find /backups -name '*.dump' -mtime +$${BACKUP_RETENTION_DAYS} -delete
+          sleep 86400
+        done
 
 volumes:
   db_data:

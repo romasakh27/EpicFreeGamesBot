@@ -22,10 +22,10 @@
 - Решение `EpicFreeGamesBot.slnx`: `src/` — Domain ← Application ← Infrastructure ← Host; `tests/` — UnitTests, IntegrationTests.
 - SDK закреплён в `global.json` (10.0.x). Версии пакетов — только в `Directory.Packages.props`. Предупреждения = ошибки.
 - Сборка: `dotnet build EpicFreeGamesBot.slnx`. Тесты: `dotnet test --solution EpicFreeGamesBot.slnx` (Microsoft.Testing.Platform).
-- Локальный запуск: профиль `http` → `http://localhost:5010`, нужна `ConnectionStrings:Postgres` (user-secrets).
-- Прод: `docker compose up -d --build` (app + PostgreSQL 18), переменные — по `.env.example`.
+- Локальный запуск: база в Podman (`podman compose up -d db`, порт `127.0.0.1:5433`), приложение — `dotnet run` в Windows (`http://localhost:5010`), строка подключения в user-secrets. Пошагово — `docs/kb/architecture.md`.
+- Полный стек: `compose up -d --build` (app + PostgreSQL 18), переменные — по `.env.example`. На машине владельца не собирается (см. ниже), проверяется в CI.
 - Эндпоинты: `/health/live`, `/health/ready`.
-- **На машине владельца нет Docker**, и блокируются пакеты `xunit.analyzers` — см. `docs/kb/issues.md`.
+- **Среда владельца:** контейнеры — Podman (не Docker); сеть расшифровывает TLS (Palo Alto), поэтому HTTPS из контейнеров и пакеты `xunit.analyzers` не работают — см. `docs/kb/issues.md`.
 - Работа по этапам DESIGN §12. Каждый этап ведётся в отдельной ветке.
 
 ## Поддержка базы знаний

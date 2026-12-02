@@ -30,6 +30,10 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports:
+      # Для локальной разработки: приложение из Windows (dotnet run) ходит в базу сюда.
+      # Только 127.0.0.1; 5433, чтобы не конфликтовать с другими локальными PostgreSQL на 5432.
+      - "127.0.0.1:5433:5432"
     volumes:
       # Для образов postgres 18+ монтируется родительский каталог данных.
       - db_data:/var/lib/postgresql

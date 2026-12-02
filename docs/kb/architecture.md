@@ -19,7 +19,20 @@ Host  ──>  Infrastructure  ──>  Application  ──>  Domain
 | `ConnectionStrings:Postgres` (env `ConnectionStrings__Postgres`) | собирается в `compose.yaml` из `POSTGRES_*` в `.env` | БД. Пусто → приложение падает на старте с понятным сообщением |
 | `Serilog:MinimumLevel` | `appsettings*.json` хоста (без секретов) | Уровни логов |
 
-Локальная разработка: строку подключения задавать через `dotnet user-secrets` (проект Host) или переменную окружения. Порт — `http://localhost:5010` (профиль `http`).
+## Локальный запуск (машина владельца)
+
+Приложение запускается в Windows, в контейнере — только база. Так не нужен корпоративный сертификат: Windows доверяет корню Palo Alto сама (issues.md №0).
+
+1. `podman machine start` — если машина Podman не запущена.
+2. `podman compose up -d db` — PostgreSQL 18 на `127.0.0.1:5433`, учётные данные из `.env`.
+3. Один раз задать строку подключения, подставив значения из своего `.env`:
+   ```
+   dotnet user-secrets set "ConnectionStrings:Postgres" "Host=127.0.0.1;Port=5433;Database=<POSTGRES_DB>;Username=<POSTGRES_USER>;Password=<POSTGRES_PASSWORD>" --project src/EpicFreeGamesBot.Host
+   ```
+4. `dotnet run --project src/EpicFreeGamesBot.Host` (или профиль `http` в IDE) → `http://localhost:5010/health/ready` должен ответить `Healthy`.
+
+Остановить базу: `podman compose stop db`. Данные хранятся в томе `db_data`; `podman compose down -v` удаляет их.
+Полный стек в контейнерах (`podman compose up -d --build`) на этой сети не собирается из-за TLS-расшифровки. Его проверяет CI, потом — домашний сервер.
 
 ## Эндпоинты
 
@@ -37,7 +50,7 @@ Serilog: консоль (видно в `docker compose logs`) и файл `logs/
 
 - `docker compose up -d --build` из корня. Нужен `.env` по шаблону `.env.example`.
 - `db`: `postgres:18-alpine`, данные в томе `db_data` (для PG 18 монтируется `/var/lib/postgresql`), healthcheck `pg_isready`. `app` стартует после того, как `db` здорова.
-- `app` публикуется только на `127.0.0.1:8080`, снаружи сервера недоступен.
+- `app` публикуется только на `127.0.0.1:8080`, `db` — на `127.0.0.1:5433` (для локальной разработки). Снаружи машины недоступны.
 - Образ: многоэтапный, `sdk:10.0` → `aspnet:10.0`, непривилегированный пользователь `$APP_UID`.
 
 ## CI (`.github/workflows/ci.yml`)

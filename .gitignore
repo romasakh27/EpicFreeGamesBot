@@ -14,8 +14,7 @@ ngrok.yml
 .env.*
 !.env.example
 
-# runtime data on the server (docs/DESIGN.md: backups, logs)
-backups/
+# runtime data on the server (docs/DESIGN.md): backups/ — see the end of this file
 
 # Mini App frontend build output (node_modules/ is covered below)
 web/dist/
@@ -499,3 +498,9 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Database dumps (compose service "backup"). The folder itself is kept (.gitkeep):
+# Podman does not create bind-mount sources. Must stay after the template's "Backup*/" rule.
+!backups/
+backups/*
+!backups/.gitkeep

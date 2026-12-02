@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\EpicFreeGamesBot.Domain\EpicFreeGamesBot.Domain.csproj" />
+    <ProjectReference Include="..\..\src\EpicFreeGamesBot.Infrastructure\EpicFreeGamesBot.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -16,6 +16,11 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Реальные ответы Epic для тестов разбора. -->
+    <None Update="Epic\Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

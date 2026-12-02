@@ -1,9 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Сценарии (команды/запросы на Mediator) и порты появятся на этапе 1 (DESIGN.md §7.1, §12). -->
+  <!-- Сценарии бота (команды на Mediator), порты для внешних систем, обработчики доменных событий. -->
 
   <ItemGroup>
     <ProjectReference Include="..\EpicFreeGamesBot.Domain\EpicFreeGamesBot.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Mediator.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="EpicFreeGamesBot.UnitTests" />
   </ItemGroup>
 
 </Project>

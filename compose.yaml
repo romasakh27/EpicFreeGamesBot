@@ -1,43 +1,48 @@
-﻿networks:
-  epic_free_games_bot_network:
-    driver: bridge
-  localnginx_default:
-    external: true
+﻿# Прод на локальном сервере (DESIGN.md §9). Значения берутся из .env (шаблон — .env.example).
+# Этап 0: приложение + PostgreSQL. ngrok для Mini App появится на этапе 2.
+
+name: epic-free-games-bot
 
 services:
-  epicfreegamesbot.api:
-    image: ${DOCKER_REGISTRY-}epic_free_games_bot.api
-    container_name: epic_free_games_bot
-    restart: always
+  app:
     build:
       context: .
-      dockerfile: EpicFreeGamesBot.API/Dockerfile
-    environment:
-      - TelegramConstant__BotToken=${TelegramConstant__BotToken}
-    ports:
-      - "8080:8080"
-    networks:
-      - epic_free_games_bot_network
-      - localnginx_default
-    
-  ngrok:
-    image: ngrok/ngrok:latest
-    container_name: ngrok
+      dockerfile: src/EpicFreeGamesBot.Host/Dockerfile
+    image: epic-free-games-bot:local
     restart: unless-stopped
-    command: >
-      start
-      --authtoken ${NGROK_AUTHTOKEN}
-      --config /etc/ngrok.yml
-      --all
     environment:
-      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
-      NGROK_APIKEY: ${NGROK_APIKEY}
-    volumes:
-      - ./ngrok.yml:/etc/ngrok.yml:ro
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Postgres: >-
+        Host=db;Port=5432;Database=${POSTGRES_DB:?set POSTGRES_DB in .env};Username=${POSTGRES_USER:?set POSTGRES_USER in .env};Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     ports:
-      - "4040:4040"
-    networks:
-      - epic_free_games_bot_network
-      - localnginx_default
+      # Только с самого сервера: наружу ничего не публикуем.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - app_logs:/app/logs
     depends_on:
-      - epicfreegamesbot.api
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports:
+      # Для локальной разработки: приложение из Windows (dotnet run) ходит в базу сюда.
+      # Только 127.0.0.1; 5433, чтобы не конфликтовать с другими локальными PostgreSQL на 5432.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # Для образов postgres 18+ монтируется родительский каталог данных.
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  db_data:
+  app_logs:

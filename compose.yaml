@@ -1,8 +1,8 @@
 ﻿networks:
   epic_free_games_bot_network:
     driver: bridge
-  localnginx_default:
-    external: true
+#  localnginx_default:
+#    external: true
 
 services:
   epicfreegamesbot.api:
@@ -18,7 +18,7 @@ services:
       - "8080:8080"
     networks:
       - epic_free_games_bot_network
-      - localnginx_default
+#      - localnginx_default
     
   ngrok:
     image: ngrok/ngrok:latest
@@ -38,6 +38,6 @@ services:
       - "4040:4040"
     networks:
       - epic_free_games_bot_network
-      - localnginx_default
+#      - localnginx_default
     depends_on:
       - epicfreegamesbot.api

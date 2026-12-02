@@ -6,8 +6,22 @@
 # custom files
 ProjectPlan.txt
 
-# dotenv files
+# local tunnel config: may contain secrets (see docs/kb/sensitive-files.md)
+ngrok.yml
+
+# dotenv files (keep only the template)
 .env
+.env.*
+!.env.example
+
+# runtime data on the server (docs/DESIGN.md: backups, logs)
+backups/
+
+# Mini App frontend build output (node_modules/ is covered below)
+web/dist/
+
+# local editor settings (.idea/ is covered below)
+.vscode/
 
 # User-specific files
 *.rsuser

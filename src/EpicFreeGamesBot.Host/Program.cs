@@ -1,5 +1,6 @@
 using EpicFreeGamesBot.Application;
 using EpicFreeGamesBot.Application.Bot.Commands;
+using EpicFreeGamesBot.Host.MiniApp;
 using EpicFreeGamesBot.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Serilog;
@@ -37,6 +38,7 @@ try
 
     builder.Services.AddApplication();
     builder.Services.AddInfrastructure(builder.Configuration);
+    builder.Services.AddMiniApp(builder.Configuration);
 
     // Команды бота: один экземпляр обработчиков на апдейт (scope создаёт TelegramUpdateHandler).
     builder.Services.AddMediator(options =>
@@ -48,6 +50,12 @@ try
     var app = builder.Build();
 
     app.UseSerilogRequestLogging();
+
+    // Mini App: CORS до аутентификации, чтобы preflight-запросы браузера не требовали initData.
+    app.UseCors();
+    app.UseAuthentication();
+    app.UseAuthorization();
+    app.MapMiniAppApi();
 
     // live — процесс жив; ready — готов работать (доступна БД).
     app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });

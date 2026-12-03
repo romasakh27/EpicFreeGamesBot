@@ -8,6 +8,12 @@ public static class BotTexts
 {
     public const string FreeGamesButton = "🎮 Что сейчас бесплатно";
 
+    /// <summary>Кнопка меню бота, открывающая Mini App.</summary>
+    public const string MiniAppButton = "Коллекция";
+
+    private const string MiniAppHint =
+        "Коллекция, игнор и все прошлые раздачи — в приложении: кнопка «" + MiniAppButton + "» слева от поля ввода.";
+
     public const string PrivateBotPending =
         "Это частный бот. Ваша заявка на рассмотрении — до одобрения администратором пользоваться ботом нельзя.";
 
@@ -30,14 +36,16 @@ public static class BotTexts
 
     public const string Welcome =
         "Привет! Я присылаю бесплатные раздачи Epic Games Store, как только они появляются.\n\n" +
-        "Нажмите «" + FreeGamesButton + "», чтобы посмотреть текущие. Все команды — /help";
+        "Нажмите «" + FreeGamesButton + "», чтобы посмотреть текущие.\n" +
+        MiniAppHint + "\n\nВсе команды — /help";
 
     public const string Help =
         "<b>Команды</b>\n" +
         "/free — что сейчас раздают бесплатно\n" +
         "/help — эта справка\n\n" +
         "Под уведомлением о раздаче есть кнопки «➕ В коллекцию» и «🚫 Игнорировать»: " +
-        "о таких играх я больше не напоминаю.";
+        "о таких играх я больше не напоминаю.\n\n" +
+        MiniAppHint;
 
     public const string OwnerClaimed =
         "👑 Готово: вы владелец бота. Новые заявки будут приходить вам сюда.";

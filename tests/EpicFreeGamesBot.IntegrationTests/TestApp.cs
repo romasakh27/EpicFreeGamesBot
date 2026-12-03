@@ -2,6 +2,7 @@ using EpicFreeGamesBot.Application.Abstractions;
 using EpicFreeGamesBot.Domain.Games;
 using EpicFreeGamesBot.Infrastructure;
 using EpicFreeGamesBot.Infrastructure.Persistence;
+using EpicFreeGamesBot.Infrastructure.Telegram;
 using Mediator;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -28,14 +29,29 @@ internal sealed class TestApp : IAsyncDisposable
 
     public IServiceProvider Services => _factory.Services;
 
+    /// <summary>Фейковый токен: им тесты подписывают initData Mini App. В Telegram с ним не ходим.</summary>
+    public const string BotToken = "123456:integration-tests-fake-token";
+
+    /// <summary>Адрес фронта Mini App для CORS.</summary>
+    public const string MiniAppUrl = "https://miniapp.example/EpicFreeGamesBot/";
+
+    public const string MiniAppOrigin = "https://miniapp.example";
+
     public static WebApplicationFactory<Program> CreateFactory(
         string connectionString,
-        Action<IServiceCollection>? configureServices = null) =>
+        Action<IServiceCollection>? configureServices = null,
+        string? botToken = null) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Testing");
             builder.UseSetting($"ConnectionStrings:{DependencyInjection.PostgresConnectionStringName}", connectionString);
             builder.UseSetting(DependencyInjection.SchedulerEnabledKey, "false");
+            builder.UseSetting($"{MiniAppOptions.SectionName}:Url", MiniAppUrl);
+            if (botToken is not null)
+            {
+                builder.UseSetting($"{TelegramOptions.SectionName}:BotToken", botToken);
+            }
+
             if (configureServices is not null)
             {
                 builder.ConfigureTestServices(configureServices);
@@ -57,7 +73,11 @@ internal sealed class TestApp : IAsyncDisposable
             services.AddSingleton<IBotMessenger>(_ => app!.Messenger);
             services.RemoveAll<IEpicGamesClient>();
             services.AddSingleton<IEpicGamesClient>(_ => app!.Epic);
-        });
+
+            // С токеном поднялся бы настоящий long polling — в тестах он не нужен.
+            var polling = services.Single(service => service.ImplementationType == typeof(TelegramPollingService));
+            services.Remove(polling);
+        }, BotToken);
         app = new TestApp(factory);
 
         await app.Services.GetRequiredService<DatabaseReadiness>()
@@ -65,6 +85,8 @@ internal sealed class TestApp : IAsyncDisposable
             .WaitAsync(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
         return app;
     }
+
+    public HttpClient CreateClient() => _factory.CreateClient();
 
     public async Task SendAsync(ICommand command)
     {

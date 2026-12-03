@@ -1,8 +1,10 @@
+using EpicFreeGamesBot.Application.Bot;
 using EpicFreeGamesBot.Infrastructure.Persistence;
 using Mediator;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Telegram.Bot;
 using Telegram.Bot.Polling;
 using Telegram.Bot.Types;
@@ -62,6 +64,7 @@ internal sealed class TelegramPollingService(
     ITelegramBotClient bot,
     TelegramUpdateHandler handler,
     DatabaseReadiness readiness,
+    IOptions<MiniAppOptions> miniApp,
     ILogger<TelegramPollingService> logger) : BackgroundService
 {
     private static readonly TimeSpan RestartDelay = TimeSpan.FromSeconds(10);
@@ -84,6 +87,7 @@ internal sealed class TelegramPollingService(
                 var me = await bot.GetMe(stoppingToken);
                 logger.LogInformation("Telegram bot @{Username} started (long polling)", me.Username);
 
+                await SetMenuButtonAsync(stoppingToken);
                 await bot.ReceiveAsync(handler, Options, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -95,6 +99,33 @@ internal sealed class TelegramPollingService(
                 logger.LogError(ex, "Telegram polling stopped, restarting in {Delay}", RestartDelay);
                 await Task.Delay(RestartDelay, stoppingToken);
             }
+        }
+    }
+
+    /// <summary>
+    /// Кнопка меню бота открывает Mini App (DESIGN.md §4.1). Ставится для всех чатов при каждом старте,
+    /// поэтому адрес из конфигурации — источник правды. Без адреса меню не трогаем.
+    /// Ошибка здесь не мешает боту работать.
+    /// </summary>
+    private async Task SetMenuButtonAsync(CancellationToken cancellationToken)
+    {
+        var url = miniApp.Value.GetUri();
+        if (url is null)
+        {
+            logger.LogWarning("MiniApp:Url is not configured (or is not an https URL): the menu button is not set");
+            return;
+        }
+
+        try
+        {
+            await bot.SetChatMenuButton(
+                menuButton: new MenuButtonWebApp { Text = BotTexts.MiniAppButton, WebApp = new WebAppInfo { Url = url.ToString() } },
+                cancellationToken: cancellationToken);
+            logger.LogInformation("Mini App menu button set to {Url}", url);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Failed to set the Mini App menu button");
         }
     }
 }

@@ -47,8 +47,10 @@ public static class GiveawayMessageFormatter
             game.ImageUrl);
     }
 
-    public static string? StoreUrl(Game game, string locale) =>
-        string.IsNullOrWhiteSpace(game.PageSlug)
+    public static string? StoreUrl(Game game, string locale) => StoreUrl(game.PageSlug, locale);
+
+    public static string? StoreUrl(string? pageSlug, string locale) =>
+        string.IsNullOrWhiteSpace(pageSlug)
             ? null
-            : $"https://store.epicgames.com/{Uri.EscapeDataString(locale)}/p/{Uri.EscapeDataString(game.PageSlug)}";
+            : $"https://store.epicgames.com/{Uri.EscapeDataString(locale)}/p/{Uri.EscapeDataString(pageSlug)}";
 }

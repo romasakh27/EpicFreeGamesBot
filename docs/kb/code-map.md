@@ -1,6 +1,6 @@
 # Карта кода
 
-Состояние после **этапа 1** (ядро бота, 2026-12-02, ветка `stage-1-core`). Целевая картина — `docs/DESIGN.md`.
+Состояние после **этапа 1** (ядро бота, 2026-12-02) и **этапа 2** (Mini App: база, ветка `stage-2-mini-app`, 2026-12-03). Целевая картина — `docs/DESIGN.md`.
 Код прототипа удалён на этапе 0, его можно посмотреть в истории git (коммит `b6246b6`).
 
 ## Корень
@@ -14,7 +14,9 @@
 | `compose.yaml` | `app` + `db` (PostgreSQL 18, `127.0.0.1:5433`) + `backup` (pg_dump раз в сутки в `./backups`) |
 | `backups/` | Дампы БД (в git только `.gitkeep`) |
 | `.env.example` | Шаблон переменных. `.env`, `ngrok.yml` — **не открывать** |
-| `.github/workflows/ci.yml` | CI: сборка и тесты; образ и compose-smoke |
+| `.github/workflows/ci.yml` | CI: сборка и тесты .NET; линт и сборка `web/`; образ и compose-smoke |
+| `.github/workflows/pages.yml` | Публикация `web/` на GitHub Pages (push в `main` с изменениями в `web/**` или вручную) |
+| `web/` | Mini App: React + TypeScript + Vite. Карта файлов — `web/README.md` |
 
 ## src/EpicFreeGamesBot.Domain — модель (DESIGN §6)
 
@@ -45,6 +47,8 @@
 | `Giveaways/AdminNotifier.cs` | Сообщения всем Admin/Owner |
 | `Owner/OwnerClaimCodeStore.cs` | Одноразовый код `/claim` в памяти, 5 попыток |
 | `Users/UserEventHandlers.cs` | Обработчики событий: заявка → админам; одобрена → приветствие + раздачи; отклонена → сообщение |
+| `MiniApp/MiniAppContracts.cs` | DTO ответов API и порт `IMiniAppQueries` (чтение проекциями) |
+| `MiniApp/MiniAppHandlers.cs` | Запросы и команды Mediator для Mini App: профиль, уведомления, мои игры, смена/снятие статуса, каталог |
 | `DomainEvents/DomainEventDispatcher.cs` | Публикация доменных событий внутри процесса |
 | `DependencyInjection.cs` | `AddApplication()` |
 
@@ -57,20 +61,29 @@
 | `Persistence/Records/` | Технические таблицы `giveaway_deliveries`, `epic_check_runs` |
 | `Persistence/DatabaseInitializer.cs` | Старт: миграции, настройки по умолчанию, код `/claim` в лог; повтор каждые 5 с; `DatabaseReadiness` — сигнал для бота и задач |
 | `Persistence/DesignTimeDbContextFactory.cs` | Для `dotnet ef` без секретов |
+| `Persistence/MiniAppQueries.cs` | `IMiniAppQueries`: идентичность по Telegram id, списки коллекции/игнора, каталог с пагинацией (AsNoTracking-проекции) |
+| `Telegram/TelegramInitData.cs` | Проверка `initData` Mini App: HMAC-SHA256 по токену, `auth_date`, пользователь; `Sign` — для тестов |
+| `Telegram/MiniAppOptions.cs` | Секция `MiniApp` (`Url`): адрес фронта, origin для CORS |
 | `Epic/EpicPromotionsParser.cs`, `EpicGamesClient.cs` | Разбор ответа Epic (чистая функция) и HTTP-клиент |
 | `Telegram/TelegramUpdateMapper.cs` | Апдейт Telegram → команда (только личные чаты) |
-| `Telegram/TelegramPollingService.cs` | Long polling (снимает старый webhook), обработка апдейта в своём scope |
+| `Telegram/TelegramPollingService.cs` | Long polling (снимает старый webhook, ставит кнопку меню Mini App), обработка апдейта в своём scope |
 | `Telegram/TelegramBotMessenger.cs` | `IBotMessenger` через Telegram (фото с запасным текстом, 403 → `RecipientUnavailableException`); `DisabledBotMessenger` без токена |
 | `Scheduling/Jobs.cs` | Quartz: `EpicCheckJob`, `CleanupJob` (журнал проверок старше 30 дней), `JobScheduler` (интервал из настроек, `RescheduleEpicCheckAsync`) |
 | `DependencyInjection.cs` | `AddInfrastructure()`; флаги: токен бота, `Scheduler:Enabled` |
 
 ## src/EpicFreeGamesBot.Host
 
-`Program.cs` — Serilog, `AddApplication`, `AddInfrastructure`, `AddMediator` (scoped, обработчики из Application), `/health/live`, `/health/ready`. `Dockerfile`.
+`Program.cs` — Serilog, `AddApplication`, `AddInfrastructure`, `AddMiniApp`, `AddMediator` (scoped, обработчики из Application), CORS → аутентификация → авторизация, `/health/live`, `/health/ready`, `/api`. `Dockerfile`.
+
+| Путь | Что это |
+|---|---|
+| `MiniApp/TelegramInitDataAuthentication.cs` | `AuthenticationHandler` для `Authorization: tma …`, claims (id, роль, статус), `MiniAppClaims` |
+| `MiniApp/MiniAppSetup.cs` | `AddMiniApp`: схема аутентификации, политики `User`/`Admin`/`Owner`, CORS, JSON-перечисления строками |
+| `MiniApp/MiniAppEndpoints.cs` | `MapMiniAppApi`: эндпоинты `/api`, валидация параметров, фильтр режима обслуживания |
 
 ## tests/
 
 | Проект | Что проверяет |
 |---|---|
-| `UnitTests` (64) | SeedWork; домен (пользователь, игры, раздачи, нормализация); разбор Epic на реальном ответе `Epic/Fixtures/free-games-2026-12-02.json` и синтетических случаях; `CallbackData`, кнопки, формат сообщения; код `/claim`; разбор апдейтов Telegram |
-| `IntegrationTests` (5) | Health-эндпоинты; сценарии на настоящем PostgreSQL (Testcontainers) с фейками Telegram и Epic: `/claim` → заявка → одобрение → кнопки → `/free`; рассылка ровно один раз с учётом игнора; алерт на 3-й ошибке Epic и восстановление |
+| `UnitTests` (82) | SeedWork; домен (пользователь, игры, раздачи, нормализация); разбор Epic на реальном ответе `Epic/Fixtures/free-games-2026-12-02.json` и синтетических случаях; `CallbackData`, кнопки, формат сообщения; код `/claim`; разбор апдейтов Telegram; проверка `initData` (подделка, просрочка, чужой токен, сверка с эталонным алгоритмом) |
+| `IntegrationTests` (11) | Health-эндпоинты; сценарии на настоящем PostgreSQL (Testcontainers) с фейками Telegram и Epic: `/claim` → заявка → одобрение → кнопки → `/free`; рассылка ровно один раз с учётом игнора; алерт на 3-й ошибке Epic и восстановление. API Mini App по HTTP (`MiniAppApiTests`): 401/403, согласованность статусов с кнопками в чате и `/free`, каталог, уведомления, валидация, режим обслуживания, CORS. `TestApp` задаёт фейковый токен (им подписывается `initData`) и убирает long polling |

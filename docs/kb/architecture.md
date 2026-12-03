@@ -1,6 +1,6 @@
 # Архитектура (фактическая)
 
-Целевая картина — [`docs/DESIGN.md`](../DESIGN.md) §7. Здесь — что реально есть в коде сейчас (после этапа 1).
+Целевая картина — [`docs/DESIGN.md`](../DESIGN.md) §7. Здесь — что реально есть в коде сейчас (этап 1 + этап 2 в ветке `stage-2-mini-app`).
 
 ## Слои и поток
 
@@ -14,7 +14,13 @@ Telegram ──long polling──> TelegramPollingService ──> TelegramUpdate
                      UnitOfWork.SaveChanges ──> доменные события ──> обработчики (сообщения админам/пользователю)
 
 Quartz: EpicCheckJob ──> EpicCheckService ──> IEpicGamesClient (HTTP Epic) ──> справочник/раздачи ──> GiveawayNotifier ──> IBotMessenger
+
+Mini App (GitHub Pages) ──XHR + Authorization: tma <initData>──> ngrok ──> /api (Minimal API)
+   ──> TelegramInitDataAuthenticationHandler (подпись, свежесть, поиск пользователя) ──> политика User
+   ──> Mediator-запросы/команды Application/MiniApp ──> IMiniAppQueries (проекции) / агрегат User + UnitOfWork
 ```
+
+Источник правды для статусов игр — БД: кнопки в чате и Mini App меняют одни и те же записи `user_games`.
 
 Один процесс (`src/EpicFreeGamesBot.Host`). Порядок старта:
 1. `DatabaseInitializer` применяет миграции, создаёт настройки и выдаёт код `/claim`.
@@ -29,6 +35,7 @@ Quartz: EpicCheckJob ──> EpicCheckService ──> IEpicGamesClient (HTTP Epi
 |---|---|---|---|
 | `ConnectionStrings:Postgres` | compose из `POSTGRES_*` в `.env` | user-secrets | БД. Пусто → падение на старте с понятным сообщением |
 | `Telegram:BotToken` | compose из `TELEGRAM_BOT_TOKEN` (`Telegram__BotToken`) | user-secrets | Токен бота. Пусто → бот выключен (предупреждение в логе), остальное работает |
+| `MiniApp:Url` | compose из `MINIAPP_URL` (`MiniApp__Url`) | user-secrets | Адрес фронта на Pages (только https). Из него — origin для CORS и адрес кнопки меню бота. Пусто → CORS никого не пускает, кнопка меню не ставится (предупреждение в логе) |
 | `Scheduler:Enabled` | не задаётся (по умолчанию `true`) | — | `false` выключает Quartz (так в интеграционных тестах) |
 | `Serilog:MinimumLevel` | `appsettings*.json` хоста (без секретов) | — | Уровни логов |
 
@@ -61,6 +68,29 @@ Quartz: EpicCheckJob ──> EpicCheckService ──> IEpicGamesClient (HTTP Epi
 | `GET /health/live` | 200, если процесс жив |
 | `GET /health/ready` | 200, если доступна БД; иначе 503 |
 
+### API Mini App (`/api`, этап 2)
+
+Все эндпоинты требуют `Authorization: tma <initData>` и политику `User` (пользователь найден и `Approved`).
+Ответы: 401 — нет заголовка, плохая подпись, `initData` старше 24 ч; 403 — подпись верна, но пользователя нет или он не одобрен;
+503 — режим обслуживания (кроме Admin/Owner). Перечисления в JSON — строками в camelCase.
+
+| Метод и путь | Что делает |
+|---|---|
+| `GET /api/me` | `name`, `username`, `role` (`user`/`admin`/`owner`), `notificationsEnabled`, `timeZone` (для дат на фронте) |
+| `PATCH /api/me/notifications` | `{ "enabled": bool }` → 204 |
+| `GET /api/my/games?status=collection\|ignored&sort=added\|title&q=` | Коллекция или игнор: `id`, `title`, `imageUrl`, `storeUrl`, `addedAt`, `source` (`giveaway`/`import`/`catalog`). По умолчанию `sort=added` (новые сверху) |
+| `PUT /api/my/games/{gameId}` | `{ "status": "collection\|ignored" }` → 204; 404 — нет игры. Новая запись получает источник `catalog`, у существующей источник сохраняется |
+| `DELETE /api/my/games/{gameId}` | Снять статус → 204 (и если статуса не было) |
+| `GET /api/giveaways?q=&page=` | Каталог: только игры с раздачами, по 20, новые сверху; `giveaways` (даты UTC, новые сверху), `isActive`, `myStatus`; `total` |
+
+Поиск (`q`) идёт по нормализованному названию (без регистра, ™/®/©, пунктуации — как сопоставление игр).
+Аутентификация — `src/EpicFreeGamesBot.Host/MiniApp/TelegramInitDataAuthentication.cs`, проверка подписи — `src/EpicFreeGamesBot.Infrastructure/Telegram/TelegramInitData.cs`.
+Политики `Admin` и `Owner` объявлены заранее для этапа 3.
+
+**CORS:** только origin из `MiniApp:Url`; заголовки `Authorization`, `Content-Type`, `ngrok-skip-browser-warning`; методы GET/PUT/PATCH/DELETE.
+
+**Кнопка меню:** при каждом старте long polling бот вызывает `setChatMenuButton` (текст «Коллекция», адрес `MiniApp:Url`).
+
 ## Логи
 
 Serilog: консоль и файл `logs/app-YYYYMMDD.log`, 14 файлов. В контейнере — том `app_logs`. Код `/claim` пишется в лог уровнем WRN при старте без Owner.
@@ -75,6 +105,7 @@ Serilog: консоль и файл `logs/app-YYYYMMDD.log`, 14 файлов. В
    ```
    dotnet user-secrets set "ConnectionStrings:Postgres" "Host=127.0.0.1;Port=5433;Database=<POSTGRES_DB>;Username=<POSTGRES_USER>;Password=<POSTGRES_PASSWORD>" --project src/EpicFreeGamesBot.Host
    dotnet user-secrets set "Telegram:BotToken" "<токен от @BotFather>" --project src/EpicFreeGamesBot.Host
+   dotnet user-secrets set "MiniApp:Url" "https://<github-логин>.github.io/EpicFreeGamesBot/" --project src/EpicFreeGamesBot.Host
    ```
 4. `dotnet run --project src/EpicFreeGamesBot.Host` (или профиль `http` в IDE).
    - `http://localhost:5010/health/ready` должен ответить `Healthy`.
@@ -82,6 +113,21 @@ Serilog: консоль и файл `logs/app-YYYYMMDD.log`, 14 файлов. В
 
 Остановить: `podman compose stop`. Данные в томе `db_data`; `podman compose down -v` удаляет их.
 Полный стек в контейнерах (`podman compose up -d --build`) на этой сети не собирается из-за TLS-расшифровки. Его проверяет CI.
+
+## Mini App: фронт, туннель, публикация
+
+- **Фронт** — `web/` (React 19 + TypeScript + Vite, `@telegram-apps/sdk-react` v3). Подробно — `web/README.md`.
+  - Публикация: `.github/workflows/pages.yml` при push в `main` с изменениями в `web/**` (или вручную) → GitHub Pages.
+    Адрес API берётся из переменной репозитория `API_BASE_URL` (без неё сборка падает с понятной ошибкой).
+  - Локально: `cd web && npm ci && npm run dev` — Vite проксирует `/api` на `http://localhost:5010`. Вне Telegram приложение
+    показывает «Откройте приложение из Telegram»: без подписанного `initData` API не пускает.
+- **Туннель** — сервис `ngrok` в compose (профиль `tunnel`):
+  1. В `.env`: `NGROK_AUTHTOKEN`, `NGROK_DOMAIN` (без `https://`), `NGROK_UPSTREAM` — при `dotnet run` в Windows
+     `host.containers.internal:5010` (Podman) или `host.docker.internal:5010` (Docker Desktop); пусто — контейнер `app`.
+  2. `podman compose --profile tunnel up -d ngrok`, инспектор запросов — http://127.0.0.1:4040.
+  3. Проверка: `https://<домен>/health/live` → `Healthy`.
+- **Однократно** (DESIGN §9): GitHub Pages (Source: GitHub Actions), переменная `API_BASE_URL`, `MINIAPP_URL` в `.env`
+  и `MiniApp:Url` в user-secrets. В BotFather отдельно ничего настраивать не нужно: кнопку меню ставит сам бот.
 
 ## Бэкап и восстановление
 
@@ -95,4 +141,5 @@ Serilog: консоль и файл `logs/app-YYYYMMDD.log`, 14 файлов. В
 
 На push в `main` и на каждый PR:
 1. **Build and test:** restore, build (Release, предупреждения = ошибки), `dotnet test`. Интеграционные тесты работают с Docker на раннере.
-2. **Docker image and compose smoke test:** `.env` из шаблона, `docker compose up -d --build`, ожидание `/health/ready`, логи, `down -v`.
+2. **Mini App lint and build:** `npm ci`, `npm run lint` (oxlint), `npm run build` (tsc + Vite) в `web/`.
+3. **Docker image and compose smoke test:** `.env` из шаблона, `docker compose up -d --build`, ожидание `/health/ready`, логи, `down -v`.

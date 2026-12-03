@@ -2,7 +2,8 @@
 
 Закрытый Telegram-бот на .NET 10 о бесплатных раздачах Epic Games Store, с коллекциями пользователей и Mini App.
 Готовы **этап 0 (каркас)** и **этап 1 (ядро бота)**: заявки и одобрение, `/claim`, проверка Epic и рассылка с кнопками, `/free`.
-Дальше — этап 2 (Mini App). Состояние этапов — `docs/kb/overview.md`.
+**Этап 2 (Mini App)** — код в ветке `stage-2-mini-app`, ждёт настройки и ручной проверки владельцем (`handoff.md` §4.6).
+Состояние этапов — `docs/kb/overview.md`.
 **Целевой замысел — [`docs/DESIGN.md`](docs/DESIGN.md) (v2, гриллинг 2026-12-01, одобрен 2026-12-02).** Он важнее старого кода;
 старый дизайн лежит в `docs/archive/DESIGN-v1.md` только для справки.
 
@@ -29,8 +30,10 @@
 - Миграции EF: `dotnet tool restore`, затем `dotnet ef migrations add …` (команда целиком — в `architecture.md`).
 - Тексты бота — только в `src/EpicFreeGamesBot.Application/Bot/BotTexts.cs`.
 - Полный стек: `compose up -d --build` (app + PostgreSQL 18), переменные — по `.env.example`. На машине владельца не собирается (см. ниже), проверяется в CI.
-- Эндпоинты: `/health/live`, `/health/ready`.
-- **Рабочий ПК владельца** (не домашний!): контейнеры — Podman; сеть расшифровывает TLS (Palo Alto), поэтому HTTPS из контейнеров, агент ngrok и пакеты `xunit.analyzers` там не работают — см. `docs/kb/issues.md`. С 2026-12-02 владелец работает с домашнего ПК; его особенности ещё не изучены — проверь по `handoff.md` §3.7 и запиши.
+- Эндпоинты: `/health/live`, `/health/ready`, API Mini App `/api/*` (аутентификация `Authorization: tma <initData>`, см. `architecture.md`).
+- Фронт Mini App — `web/` (React + TS + Vite): `npm ci`, `npm run lint`, `npm run build`; публикация на GitHub Pages — `.github/workflows/pages.yml`.
+- **Домашний ПК владельца** (основной с 2026-12-02): Podman, TLS-расшифровки нет, Python и `gh` нет — см. `docs/kb/issues.md`, «Среда: домашний ПК».
+- **Рабочий ПК владельца**: сеть расшифровывает TLS (Palo Alto), поэтому HTTPS из контейнеров, агент ngrok и пакеты `xunit.analyzers` там не работают — см. `docs/kb/issues.md`.
 - Бот с одним токеном может работать только в одном месте (long polling): перед запуском убедись, что он не запущен на другой машине.
 - Работа по этапам DESIGN §12: отдельная ветка на этап → тесты и ручная проверка владельцем → Claude вливает в `main` и делает push **без PR** (решение владельца). CI проверяет `main`.
 

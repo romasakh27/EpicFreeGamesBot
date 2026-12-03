@@ -1,4 +1,5 @@
 using EpicFreeGamesBot.Application.Abstractions;
+using EpicFreeGamesBot.Application.MiniApp;
 using EpicFreeGamesBot.Domain.Games;
 using EpicFreeGamesBot.Domain.Giveaways;
 using EpicFreeGamesBot.Domain.SeedWork;
@@ -61,6 +62,7 @@ public static class DependencyInjection
         services.AddScoped<IBotSettingsRepository, BotSettingsRepository>();
         services.AddScoped<IGiveawayDeliveryLog, GiveawayDeliveryLog>();
         services.AddScoped<IEpicCheckLog, EpicCheckLog>();
+        services.AddScoped<IMiniAppQueries, MiniAppQueries>();
 
         services.AddSingleton<DatabaseReadiness>();
         services.AddHostedService<DatabaseInitializer>();
@@ -79,6 +81,9 @@ public static class DependencyInjection
 
     private static void AddTelegram(IServiceCollection services, IConfiguration configuration)
     {
+        services.Configure<TelegramOptions>(configuration.GetSection(TelegramOptions.SectionName));
+        services.Configure<MiniAppOptions>(configuration.GetSection(MiniAppOptions.SectionName));
+
         var options = configuration.GetSection(TelegramOptions.SectionName).Get<TelegramOptions>() ?? new TelegramOptions();
         if (!options.IsConfigured)
         {

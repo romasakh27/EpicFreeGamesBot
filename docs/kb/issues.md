@@ -15,6 +15,30 @@
 | 5 | Переменные старого `.env` (`TelegramConstant__BotToken`, `NGROK_APIKEY`) новым compose не используются | `POSTGRES_*` владелец дописал 2026-12-02. `TELEGRAM_BOT_TOKEN` нужен с этапа 1, `NGROK_AUTHTOKEN` и `MINIAPP_URL` — с этапа 2 |
 | 6 | Старый стек на сервере (контейнеры `epic_free_games_bot`, `ngrok` из прежнего compose) | Неактуально, пока всё крутится локально. При будущем переезде на сервер старые контейнеры нужно остановить и удалить |
 
+## Среда: домашний ПК владельца (проверено 2026-12-03)
+
+TLS-расшифровки нет: `curl` к nuget.org и `npm view` работают без флагов, пакет `xunit.analyzers` скачивается.
+Пункты 0, 1 и 3 здесь не воспроизводятся.
+
+| Что | Состояние |
+|---|---|
+| .NET SDK | Был только 9.0.311. **Поставлен 10.0.404** через `winget install Microsoft.DotNet.SDK.10` |
+| Node.js / npm | 26.13.1 / 11.20 (в CI — Node 24 LTS) |
+| Контейнеры | Podman 6.2.0, машина `podman-machine-default` (WSL). Первый `podman machine start` пишет `level=error msg="Process exited with status 2"`, но машина стартует и Testcontainers работают. Внешний compose-провайдер — `docker-compose.exe` из WindowsApps |
+| Нет на машине | Python, `gh` CLI. Для GitHub API — `curl` к api.github.com (репозиторий публичный) |
+| user-secrets | На 2026-12-03 ещё не заданы — владелец задаёт сам (`architecture.md`, «Локальный запуск») |
+| `xunit.analyzers` | Скачивается. Можно вернуть метапакет `xunit.v3` (решение 26) — отдельной задачей, не в этапе 2 |
+
+## Этап 2: известное и принятое
+
+| # | Что | Комментарий |
+|---|---|---|
+| 11 | Туннель ngrok и образ `ngrok/ngrok:3` | **Проверено 2026-12-03**: работают при запуске всего стека в контейнерах (`architecture.md`, «Mini App»). Схема `dotnet run` + ngrok в контейнере не работает |
+| 12 | CORS-preflight через бесплатный ngrok | **Проверено 2026-12-03**: `OPTIONS` с браузерным User-Agent без `ngrok-skip-browser-warning` получает 204 и CORS-заголовки, страницы-предупреждения нет |
+| 13 | `npm audit`: уязвимости `valibot` (ReDoS в `EMOJI_REGEX`, `flatten`) внутри `@telegram-apps/sdk` 3.x — версии закреплены SDK точно | Код выполняется в браузере пользователя на данных Telegram, `emoji()`-валидатор не используется. Риск принят; `overrides` не ставим, чтобы не сломать SDK. Вернуться при обновлении SDK |
+| 14 | `@telegram-apps/telegram-ui` не используется | Поддерживает только React 18; UI — свои компоненты на CSS-переменных темы Telegram (DESIGN решение 32) |
+| 15 | Вне Telegram фронт не работает (нужен подписанный `initData`) | Отладка — в Telegram (Desktop/Web) на опубликованной версии; локально `npm run dev` годится только для вёрстки |
+
 ## Этап 1: известное и принятое
 
 | # | Что | Комментарий |

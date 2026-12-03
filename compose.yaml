@@ -1,5 +1,5 @@
 ﻿# Прод на локальном сервере (DESIGN.md §9). Значения берутся из .env (шаблон — .env.example).
-# Этап 0: приложение + PostgreSQL. ngrok для Mini App появится на этапе 2.
+# Приложение + PostgreSQL + бэкап; ngrok для API Mini App — по профилю tunnel (этап 2).
 
 name: epic-free-games-bot
 
@@ -16,6 +16,8 @@ services:
         Host=db;Port=5432;Database=${POSTGRES_DB:?set POSTGRES_DB in .env};Username=${POSTGRES_USER:?set POSTGRES_USER in .env};Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       # Пустой токен — бот выключен, остальное (проверка Epic, health) работает.
       Telegram__BotToken: ${TELEGRAM_BOT_TOKEN:-}
+      # Адрес фронта Mini App на GitHub Pages: CORS и кнопка меню бота. Пусто — Mini App выключен.
+      MiniApp__Url: ${MINIAPP_URL:-}
     ports:
       # Только с самого сервера: наружу ничего не публикуем.
       - "127.0.0.1:8080:8080"

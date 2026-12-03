@@ -122,10 +122,13 @@ Serilog: консоль и файл `logs/app-YYYYMMDD.log`, 14 файлов. В
   - Локально: `cd web && npm ci && npm run dev` — Vite проксирует `/api` на `http://localhost:5010`. Вне Telegram приложение
     показывает «Откройте приложение из Telegram»: без подписанного `initData` API не пускает.
 - **Туннель** — сервис `ngrok` в compose (профиль `tunnel`):
-  1. В `.env`: `NGROK_AUTHTOKEN`, `NGROK_DOMAIN` (без `https://`), `NGROK_UPSTREAM` — при `dotnet run` в Windows
-     `host.containers.internal:5010` (Podman) или `host.docker.internal:5010` (Docker Desktop); пусто — контейнер `app`.
-  2. `podman compose --profile tunnel up -d ngrok`, инспектор запросов — http://127.0.0.1:4040.
+  1. В `.env`: `NGROK_AUTHTOKEN`, `NGROK_DOMAIN` (без `https://`), `NGROK_UPSTREAM` пустой (контейнер `app`).
+  2. Всё в контейнерах (на домашнем ПК работает): `podman compose --profile tunnel up -d --build app ngrok`.
+     Инспектор запросов — http://127.0.0.1:4040. Логи бота — `podman logs -f epic-free-games-bot-app-1`.
   3. Проверка: `https://<домен>/health/live` → `Healthy`.
+  - `dotnet run` + ngrok в контейнере **не работает**: Kestrel слушает только `localhost`, а `host.containers.internal`
+    из контейнера ведёт на адрес сети WSL (проверено 2026-12-03). Для отладки API без туннеля `dotnet run` по-прежнему годится.
+  - Проверено 2026-12-03: образ `ngrok/ngrok:3` и бесплатный домен работают; CORS-preflight через ngrok проходит без страницы-предупреждения.
 - **Однократно** (DESIGN §9): GitHub Pages (Source: GitHub Actions), переменная `API_BASE_URL`, `MINIAPP_URL` в `.env`
   и `MiniApp:Url` в user-secrets. В BotFather отдельно ничего настраивать не нужно: кнопку меню ставит сам бот.
 

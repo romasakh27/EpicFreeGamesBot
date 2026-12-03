@@ -153,12 +153,12 @@ dotnet run --project src/EpicFreeGamesBot.Host   # http://localhost:5010/health/
 ### 4.6 Что осталось: настройка и ручная проверка (владелец)
 
 Однократная настройка (§4.1):
-1. ngrok: dashboard.ngrok.com → Domains → бесплатный домен; в `.env`: `NGROK_AUTHTOKEN`, `NGROK_DOMAIN`, `NGROK_UPSTREAM=host.containers.internal:5010` (для `dotnet run`).
+1. ngrok: dashboard.ngrok.com → Domains → бесплатный домен; в `.env`: `NGROK_AUTHTOKEN`, `NGROK_DOMAIN`, `NGROK_UPSTREAM` пустой. **Сделано 2026-12-03.**
 2. GitHub: Settings → Pages → Source: **GitHub Actions**; Settings → Secrets and variables → Actions → **Variables**: `API_BASE_URL = https://<домен ngrok>`.
 3. `.env`: `MINIAPP_URL=https://romasakh27.github.io/EpicFreeGamesBot/`; user-secrets: строка подключения, токен бота и `MiniApp:Url` (`architecture.md`, «Локальный запуск»).
 4. Остановить бота на рабочем ПК (§3.4).
 
-Запуск: `podman compose up -d db` → `dotnet run --project src/EpicFreeGamesBot.Host` → `podman compose --profile tunnel up -d ngrok`
+Запуск (весь стек в контейнерах): `podman compose --profile tunnel up -d --build app ngrok`
 → `https://<домен>/health/live` отвечает `Healthy`. Фронт публикуется после вливания в `main` (или вручную: Actions → Pages → Run workflow на ветке — потребует разрешить ветку в environment `github-pages`).
 
 Ручная проверка:

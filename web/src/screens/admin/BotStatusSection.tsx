@@ -102,7 +102,7 @@ export function BotStatusSection({ api, timeZone }: { api: Api; timeZone: string
         <Row label="Раздачи (сейчас)">
           {counts.giveaways} ({counts.activeGiveaways})
         </Row>
-        <Row label="Игр в справочнике">{counts.games}</Row>
+        <Row label="Игр в каталоге раздач">{counts.games}</Row>
       </div>
 
       <div className="section">

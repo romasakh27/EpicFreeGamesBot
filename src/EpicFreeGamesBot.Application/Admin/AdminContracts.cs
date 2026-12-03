@@ -31,6 +31,7 @@ public sealed record BotCountsDto(
     int ApprovedUsers,
     int RejectedUsers,
     int BlockedUsers,
+    /// <summary>Игры, которые хоть раз раздавались (каталог «Все раздачи»); импортированные из Excel не считаются.</summary>
     int Games,
     int Giveaways,
     int ActiveGiveaways);

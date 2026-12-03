@@ -119,6 +119,15 @@ public class AdminApiTests(PostgresFixture postgres) : IClassFixture<PostgresFix
         app.Epic.Fail = true;
         await RunEpicCheckAsync(app);
 
+        // Игра из личного импорта Excel в счётчик игр не входит: считаются только игры из раздач.
+        await app.InScopeAsync(async services =>
+        {
+            services.GetRequiredService<Domain.Games.IGameRepository>()
+                .Add(Domain.Games.Game.FromImport("Imported Only", null, DateTime.UtcNow));
+            await services.GetRequiredService<Domain.SeedWork.IUnitOfWork>().SaveChangesAsync(Ct);
+            return 0;
+        });
+
         var status = await GetAsync<BotStatusDto>(client, "/api/admin/status", Owner);
         Assert.True(status.SchedulerEnabled);
         Assert.Equal(180, status.EpicCheckIntervalMinutes);

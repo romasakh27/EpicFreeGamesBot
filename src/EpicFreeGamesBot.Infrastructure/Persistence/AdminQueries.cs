@@ -66,7 +66,9 @@ internal sealed class AdminQueries(AppDbContext dbContext) : IAdminQueries
             statuses.Count(status => status == UserStatus.Approved),
             statuses.Count(status => status == UserStatus.Rejected),
             statuses.Count(status => status == UserStatus.Blocked),
-            await dbContext.Games.CountAsync(cancellationToken),
+            // Только игры, которые бот видел в раздачах Epic: личные импорты Excel в общий счётчик не входят.
+            await dbContext.Games.CountAsync(
+                game => dbContext.Giveaways.Any(giveaway => giveaway.GameId == game.Id), cancellationToken),
             await dbContext.Giveaways.CountAsync(cancellationToken),
             await dbContext.Giveaways.CountAsync(giveaway => giveaway.StartsAt <= now && now < giveaway.EndsAt, cancellationToken));
     }

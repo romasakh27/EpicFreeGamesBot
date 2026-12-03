@@ -51,6 +51,9 @@ internal sealed class GameRepository(AppDbContext dbContext) : IGameRepository
             .OrderBy(game => game.CreatedAt)
             .FirstOrDefaultAsync(game => game.NormalizedTitle == normalizedTitle, cancellationToken);
 
+    public async Task<IReadOnlyList<Game>> GetAllAsync(CancellationToken cancellationToken) =>
+        await dbContext.Games.OrderBy(game => game.CreatedAt).ToListAsync(cancellationToken);
+
     public void Add(Game game) => dbContext.Games.Add(game);
 }
 

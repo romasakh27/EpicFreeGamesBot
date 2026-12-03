@@ -95,6 +95,24 @@ internal sealed class TelegramBotMessenger(ITelegramBotClient bot, ILogger<Teleg
         }
     }
 
+    public async Task SendDocumentAsync(long chatId, BotDocument document, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var content = new MemoryStream(document.Content, writable: false);
+            await bot.SendDocument(
+                chatId,
+                InputFile.FromStream(content, document.FileName),
+                caption: document.CaptionHtml,
+                parseMode: ParseMode.Html,
+                cancellationToken: cancellationToken);
+        }
+        catch (ApiRequestException ex) when (ex.ErrorCode == (int)HttpStatusCode.Forbidden)
+        {
+            throw new RecipientUnavailableException(chatId, ex);
+        }
+    }
+
     private static ReplyMarkup? BuildMarkup(BotMessage message) =>
         message.Buttons is { Count: > 0 } buttons ? ToInlineMarkup(buttons)
         : message.ShowMainKeyboard ? MainKeyboard
@@ -121,4 +139,10 @@ internal sealed class DisabledBotMessenger(ILogger<DisabledBotMessenger> logger)
 
     public Task AnswerButtonAsync(string callbackQueryId, string? text, CancellationToken cancellationToken) =>
         Task.CompletedTask;
+
+    public Task SendDocumentAsync(long chatId, BotDocument document, CancellationToken cancellationToken)
+    {
+        logger.LogDebug("Telegram is not configured; file {FileName} to chat {ChatId} was not sent", document.FileName, chatId);
+        return Task.CompletedTask;
+    }
 }

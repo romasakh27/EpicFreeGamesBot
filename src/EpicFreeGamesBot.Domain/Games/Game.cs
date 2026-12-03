@@ -36,6 +36,25 @@ public sealed class Game : Entity, IAggregateRoot
     }
 
     /// <summary>
+    /// Игра из импорта Excel (DESIGN.md §4.5): только название и, если была ссылка, slug страницы в магазине.
+    /// Epic-id допишет первая раздача этой игры (сопоставление по названию, §5.2).
+    /// </summary>
+    public static Game FromImport(string title, string? pageSlug, DateTime now)
+    {
+        var game = new Game { CreatedAt = now, PageSlug = NormalizeSlug(pageSlug) };
+        game.SetTitle(title);
+        if (game.NormalizedTitle.Length == 0)
+        {
+            throw new DomainException("Game title must contain letters or digits.");
+        }
+
+        return game;
+    }
+
+    /// <summary>Запомнить slug из ссылки импорта, если своего ещё нет (данные Epic не перезаписываются).</summary>
+    public void AttachSlug(string pageSlug) => PageSlug ??= NormalizeSlug(pageSlug);
+
+    /// <summary>
     /// Обновить данные из Epic: название, slug и постер могут меняться; у игры, найденной по названию
     /// (например, после импорта), дописывается Epic-id — так связываются импорт и раздачи (DESIGN.md §5.2).
     /// </summary>
@@ -61,6 +80,9 @@ public sealed class Game : Entity, IAggregateRoot
         Title = trimmed.Length <= MaxTitleLength ? trimmed : trimmed[..MaxTitleLength];
         NormalizedTitle = TitleNormalizer.Normalize(Title);
     }
+
+    private static string? NormalizeSlug(string? slug) =>
+        string.IsNullOrWhiteSpace(slug) ? null : slug.Trim().ToLowerInvariant();
 }
 
 /// <summary>Данные игры, полученные из Epic.</summary>

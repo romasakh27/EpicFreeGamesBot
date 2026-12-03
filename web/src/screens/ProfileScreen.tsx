@@ -3,6 +3,7 @@ import type { Api, Me, Role } from '../api'
 import { ErrorNotice } from '../components'
 import { describeError, type ErrorText } from '../errors'
 import { notifyError, notifySuccess } from '../telegram'
+import { ExcelSection } from './ExcelSection'
 
 const roleLabels: Record<Role, string> = {
   user: 'Пользователь',
@@ -59,6 +60,8 @@ export function ProfileScreen({ api, me, onChange }: { api: Api; me: Me; onChang
       </div>
 
       {error && <ErrorNotice error={error} />}
+
+      <ExcelSection api={api} />
     </section>
   )
 }

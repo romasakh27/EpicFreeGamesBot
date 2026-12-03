@@ -30,7 +30,14 @@ public interface IBotMessenger
 
     /// <summary>Ответ на нажатие кнопки: убирает «часики» у кнопки, можно показать короткий текст.</summary>
     Task AnswerButtonAsync(string callbackQueryId, string? text, CancellationToken cancellationToken);
+
+    /// <summary>Отправить файл (шаблон или экспорт Excel, DESIGN.md §4.5).</summary>
+    /// <exception cref="RecipientUnavailableException">Пользователь заблокировал бота или чат недоступен.</exception>
+    Task SendDocumentAsync(long chatId, BotDocument document, CancellationToken cancellationToken);
 }
+
+/// <summary>Файл для отправки в чат. <see cref="CaptionHtml"/> — подпись в HTML-разметке Telegram.</summary>
+public sealed record BotDocument(string FileName, byte[] Content, string? CaptionHtml = null);
 
 /// <summary>Сообщение не доставить: бот заблокирован пользователем или чат удалён (HTTP 403 у Telegram).</summary>
 public sealed class RecipientUnavailableException(long chatId, Exception? inner = null)

@@ -1,6 +1,6 @@
 # Карта кода
 
-Состояние после **этапа 1** (ядро бота, 2026-12-02) и **этапа 2** (Mini App: база, ветка `stage-2-mini-app`, 2026-12-03). Целевая картина — `docs/DESIGN.md`.
+Состояние после этапов 1–4 (ядро бота, Mini App, админ-панель, Excel; 2026-12-02…03). Целевая картина — `docs/DESIGN.md`.
 Код прототипа удалён на этапе 0, его можно посмотреть в истории git (коммит `b6246b6`).
 
 ## Корень
@@ -26,7 +26,7 @@
 | `Users/User.cs` | Агрегат пользователя: `Register`, `Approve`/`Reject` (только из Pending, кнопки в чате), `ChangeStatus`/`ChangeRole` (админ-панель, правила §6.2 → `UserChangeResult`), `BecomeOwner`, уведомления вкл/выкл, статусы игр (`SetGameStatus`/`ClearGameStatus`) |
 | `Users/UserGame.cs` | Связь «пользователь — игра»: `UserGameStatus` (Collection/Ignored), `GameSource` |
 | `Users/UserRole.cs`, `UserStatus.cs`, `UserEvents.cs`, `UserAdministration.cs` | Роли User/Admin/Owner, статусы Pending/Approved/Rejected/Blocked, события UserRegistered/Approved/Rejected/Unblocked/RoleChanged, `UserChangeResult` |
-| `Games/Game.cs`, `TitleNormalizer.cs` | Справочник игр (Epic-id или нормализованное название), нормализация названий (§5.2) |
+| `Games/Game.cs`, `TitleNormalizer.cs` | Справочник игр (Epic-id или нормализованное название; `FromEpic`, `FromImport`, `AttachSlug`), нормализация названий (§5.2) |
 | `Giveaways/Giveaway.cs` | Раздача (GameId, StartsAt, EndsAt, NotifiedAt) |
 | `Settings/BotSettings.cs` | Настройки на лету (singleton-запись): значения по умолчанию, `Validate`, `Update` → событие `SettingsChanged` |
 | `*/I*Repository.cs` | Интерфейсы репозиториев (по одному на агрегат) |
@@ -35,7 +35,7 @@
 
 | Путь | Что это |
 |---|---|
-| `Abstractions/` | Порты: `IBotMessenger` (+ `BotMessage`, `InlineButton`, `RecipientUnavailableException`), `IEpicGamesClient`, `IGiveawayDeliveryLog`, `IEpicCheckLog`, `IEpicCheckScheduler` (расписание проверки Epic) |
+| `Abstractions/` | Порты: `IBotMessenger` (+ `BotMessage`, `BotDocument` для файлов, `InlineButton`, `RecipientUnavailableException`), `IEpicGamesClient`, `IGiveawayDeliveryLog`, `IEpicCheckLog`, `IEpicCheckScheduler` (расписание проверки Epic) |
 | `Bot/BotTexts.cs` | **Все тексты бота** |
 | `Bot/CallbackData.cs`, `Keyboards.cs` | Формат `callback_data` (`c:`/`i:`/`u:`/`ap:`/`rj:` + guid, `x` — без действия) и наборы кнопок |
 | `Bot/GiveawayMessageFormatter.cs`, `DisplayTime.cs` | Сообщение о раздаче (HTML, ссылка, «бесплатно до» по Ташкенту) |
@@ -52,6 +52,9 @@
 | `Admin/AdminContracts.cs` | DTO админ-панели и порт `IAdminQueries` |
 | `Admin/AdminHandlers.cs` | Админка: список пользователей, смена статуса и роли, статус бота, «Проверить Epic сейчас», чтение и сохранение настроек |
 | `Admin/AdminEventHandlers.cs` | События: разблокировка и смена роли → сообщение пользователю; `SettingsChanged` → перепланировка проверки Epic |
+| `Excel/ExcelContracts.cs` | Порт `IExcelService`, лимиты (5 МБ, 5000 строк), названия колонок, строки импорта/экспорта, отчёт |
+| `Excel/EpicStoreLink.cs` | Slug из ссылки на Epic Games Store |
+| `Excel/ExcelHandlers.cs` | Шаблон и экспорт в чат, импорт с сопоставлением (slug → название) и отчётом |
 | `AppInfo.cs` | Версия приложения и время старта процесса для статуса бота |
 | `DomainEvents/DomainEventDispatcher.cs` | Публикация доменных событий внутри процесса |
 | `DependencyInjection.cs` | `AddApplication()` |
@@ -67,6 +70,7 @@
 | `Persistence/DesignTimeDbContextFactory.cs` | Для `dotnet ef` без секретов |
 | `Persistence/MiniAppQueries.cs` | `IMiniAppQueries`: идентичность по Telegram id, списки коллекции/игнора, каталог с пагинацией (AsNoTracking-проекции) |
 | `Persistence/AdminQueries.cs` | `IAdminQueries`: пользователи со счётчиками игр, счётчики для статуса, последняя проверка и последние ошибки |
+| `Excel/ClosedXmlExcelService.cs` | `IExcelService` на ClosedXML: шаблон (выпадающий статус, лист-инструкция), чтение по заголовкам, экспорт |
 | `Telegram/TelegramInitData.cs` | Проверка `initData` Mini App: HMAC-SHA256 по токену, `auth_date`, пользователь; `Sign` — для тестов |
 | `Telegram/MiniAppOptions.cs` | Секция `MiniApp` (`Url`): адрес фронта, origin для CORS |
 | `Epic/EpicPromotionsParser.cs`, `EpicGamesClient.cs` | Разбор ответа Epic (чистая функция) и HTTP-клиент |
@@ -86,11 +90,12 @@
 | `MiniApp/TelegramInitDataAuthentication.cs` | `AuthenticationHandler` для `Authorization: tma …`, claims (id, роль, статус), `MiniAppClaims` |
 | `MiniApp/MiniAppSetup.cs` | `AddMiniApp`: схема аутентификации, политики `User`/`Admin`/`Owner`, CORS, JSON-перечисления строками |
 | `MiniApp/MiniAppEndpoints.cs` | `MapMiniAppApi`: эндпоинты `/api`, валидация параметров, фильтр режима обслуживания |
+| `MiniApp/ExcelEndpoints.cs` | Часть `MiniAppEndpoints`: `/api/excel/template`, `/export`, `/import` (multipart, лимит размера) |
 | `MiniApp/AdminEndpoints.cs` | `MapAdminApi`: эндпоинты `/api/admin` (политики `Admin`/`Owner`), коды 400/403/404/409 |
 
 ## tests/
 
 | Проект | Что проверяет |
 |---|---|
-| `UnitTests` (105) | SeedWork; домен (пользователь, игры, раздачи, нормализация; правила админки — переходы статусов, роли, настройки); разбор Epic на реальном ответе `Epic/Fixtures/free-games-2026-12-02.json` и синтетических случаях; `CallbackData`, кнопки, формат сообщения; код `/claim`; разбор апдейтов Telegram; проверка `initData` (подделка, просрочка, чужой токен, сверка с эталонным алгоритмом); перепланировка проверки Epic на Quartz |
-| `IntegrationTests` (15) | Health-эндпоинты; сценарии на настоящем PostgreSQL (Testcontainers) с фейками Telegram и Epic: `/claim` → заявка → одобрение → кнопки → `/free`; рассылка ровно один раз с учётом игнора; алерт на 3-й ошибке Epic и восстановление. API Mini App по HTTP (`MiniAppApiTests`): 401/403, согласованность статусов с кнопками в чате и `/free`, каталог, уведомления, валидация, режим обслуживания, CORS. API админки (`AdminApiTests`): права Admin/Owner, заявки и статусы с сообщениями пользователю, роли, статус бота, «Проверить сейчас», настройки и перепланировка. `MiniAppScenario` — общий сценарий и HTTP-помощники. `TestApp` задаёт фейковый токен (им подписывается `initData`), убирает long polling и подменяет планировщик записывающим фейком |
+| `UnitTests` (128) | Excel: ссылки Epic, статусы, `Game.FromImport`, чтение и запись .xlsx (`ClosedXmlExcelService`). Также: SeedWork; домен (пользователь, игры, раздачи, нормализация; правила админки — переходы статусов, роли, настройки); разбор Epic на реальном ответе `Epic/Fixtures/free-games-2026-12-02.json` и синтетических случаях; `CallbackData`, кнопки, формат сообщения; код `/claim`; разбор апдейтов Telegram; проверка `initData` (подделка, просрочка, чужой токен, сверка с эталонным алгоритмом); перепланировка проверки Epic на Quartz |
+| `IntegrationTests` (18) | Excel (`ExcelApiTests`): импорт с отчётом, повторный импорт без дублей, без перезаписи, связь с будущей раздачей; шаблон и экспорт в чат; отказы (не .xlsx, нет колонки, > 5 МБ, нет доступа). Также: Health-эндпоинты; сценарии на настоящем PostgreSQL (Testcontainers) с фейками Telegram и Epic: `/claim` → заявка → одобрение → кнопки → `/free`; рассылка ровно один раз с учётом игнора; алерт на 3-й ошибке Epic и восстановление. API Mini App по HTTP (`MiniAppApiTests`): 401/403, согласованность статусов с кнопками в чате и `/free`, каталог, уведомления, валидация, режим обслуживания, CORS. API админки (`AdminApiTests`): права Admin/Owner, заявки и статусы с сообщениями пользователю, роли, статус бота, «Проверить сейчас», настройки и перепланировка. `MiniAppScenario` — общий сценарий и HTTP-помощники. `TestApp` задаёт фейковый токен (им подписывается `initData`), убирает long polling и подменяет планировщик записывающим фейком |

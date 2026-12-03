@@ -2,6 +2,15 @@
 
 Новые записи — сверху. Кратко: дата, что сделано, что выяснилось, что изменено в репозитории.
 
+## 2026-12-03 — этап 4: Excel (домашний ПК)
+
+- Ветка `stage-4-excel`. ClosedXML 0.105.1. Домен: `Game.FromImport`, `AttachSlug`; `IGameRepository.GetAllAsync`.
+- Application: порт `IExcelService`, `EpicStoreLink` (slug из ссылки), сценарии шаблона, экспорта и импорта (`Excel/*`); `IBotMessenger.SendDocumentAsync`.
+- Infrastructure: `ClosedXmlExcelService`. Host: `/api/excel/*` (импорт — multipart с лимитом 5 МБ). Фронт: раздел «Excel» в «Профиле».
+- Тесты: 146 (128 юнит + 18 интеграционных), все зелёные. Решения 39–41 в DESIGN.
+- Выяснилось: в рабочей копии часть файлов с CRLF (`core.autocrlf`), поэтому многострочные замены через `perl`/`sed` молча не срабатывают — править через Edit или сначала проверять результат.
+- Контейнер `app` пересобран. Интервал проверки Epic на домашнем стенде — 15 мин (остался после проверки этапа 3).
+
 ## 2026-12-03 — этап 3: админ-панель (домашний ПК)
 
 - Ветка `stage-3-admin-panel`. Домен: `User.ChangeStatus`/`ChangeRole` с правилами §6.2 (`UserChangeResult`), события `UserUnblocked`, `UserRoleChanged`; `BotSettings.Validate`/`Update` → `SettingsChanged`.

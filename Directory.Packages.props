@@ -23,6 +23,7 @@
     <PackageVersion Include="Telegram.Bot" Version="22.10.5.1" />
     <!-- Quartz 4: DI и хостинг входят в основной пакет (Quartz.Extensions.Hosting пуст). -->
     <PackageVersion Include="Quartz" Version="4.9.1" />
+    <PackageVersion Include="ClosedXML" Version="0.105.1" />
   </ItemGroup>
 
   <ItemGroup Label="Host">

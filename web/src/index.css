@@ -434,3 +434,22 @@ input {
 .center {
   text-align: center;
 }
+
+/* Excel */
+
+.import-report {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.import-errors {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--destructive);
+  font-size: 13px;
+}

@@ -1,0 +1,92 @@
+# Прод на локальном сервере (DESIGN.md §9, docs/kb/deployment.md).
+# В отличие от compose.yaml в корне (разработка и CI), приложение здесь не собирается, а берётся готовым образом
+# из GitHub Container Registry: его публикует CI после зелёных тестов на main. Обновляет update.sh по таймеру systemd.
+# Значения — из deploy/.env (шаблон — deploy/.env.example).
+
+name: epic-free-games-bot
+
+services:
+  app:
+    image: ${APP_IMAGE:?set APP_IMAGE in .env}
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Postgres: >-
+        Host=db;Port=5432;Database=${POSTGRES_DB:?set POSTGRES_DB in .env};Username=${POSTGRES_USER:?set POSTGRES_USER in .env};Password=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      Telegram__BotToken: ${TELEGRAM_BOT_TOKEN:?set TELEGRAM_BOT_TOKEN in .env}
+      MiniApp__Url: ${MINIAPP_URL:?set MINIAPP_URL in .env}
+    ports:
+      # Только с самого сервера: проверка /health/ready в update.sh. Наружу API выходит через ngrok.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - app_logs:/app/logs
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    # Порт базы наружу не публикуется: psql — через docker compose exec db psql.
+    volumes:
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Публичный HTTPS для API Mini App: бесплатный постоянный домен ngrok (DESIGN.md §2).
+  # На сервере туннель включён всегда. Один домен — один агент: на домашнем ПК ngrok должен быть остановлен.
+  ngrok:
+    image: docker.io/ngrok/ngrok:3
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:?set NGROK_AUTHTOKEN in .env}
+    command:
+      - http
+      - app:8080
+      - --url=${NGROK_DOMAIN:?set NGROK_DOMAIN in .env}
+      - --log=stdout
+    ports:
+      - "127.0.0.1:4040:4040"
+
+  # Ежедневный бэкап: pg_dump в deploy/backups, хранение 14 дней. update.sh делает ещё один перед каждым обновлением.
+  backup:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      PGUSER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      BACKUP_RETENTION_DAYS: "14"
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          file="/backups/$${PGDATABASE}-$$(date -u +%Y%m%d-%H%M%S).dump"
+          if pg_dump --format=custom --file="$$file.tmp" && mv "$$file.tmp" "$$file"; then
+            echo "backup created: $$file"
+          else
+            echo "backup failed" >&2
+            rm -f "$$file.tmp"
+          fi
+          find /backups -name '*.dump' -mtime +$${BACKUP_RETENTION_DAYS} -delete
+          sleep 86400
+        done
+
+volumes:
+  db_data:
+  app_logs:

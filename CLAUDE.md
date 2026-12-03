@@ -33,6 +33,7 @@
 - Тексты бота — только в `src/EpicFreeGamesBot.Application/Bot/BotTexts.cs`.
 - Полный стек: `compose up -d --build` (app + PostgreSQL 18), переменные — по `.env.example`. На машине владельца не собирается (см. ниже), проверяется в CI.
 - Эндпоинты: `/health/live`, `/health/ready`, API Mini App `/api/*` и админки `/api/admin/*` (аутентификация `Authorization: tma <initData>`, см. `architecture.md`).
+- **Сервер (CI/CD):** CI публикует образ в GHCR после зелёных тестов на `main`; сервер забирает его сам по таймеру (`deploy/`). Сервер пока не настроен — пошагово в `docs/kb/deployment.md`.
 - Фронт Mini App — `web/` (React + TS + Vite): `npm ci`, `npm run lint`, `npm run build`; публикация на GitHub Pages — `.github/workflows/pages.yml`.
 - **Домашний ПК владельца** (основной с 2026-12-02): Podman, TLS-расшифровки нет, Python и `gh` нет — см. `docs/kb/issues.md`, «Среда: домашний ПК».
 - **Рабочий ПК владельца**: сеть расшифровывает TLS (Palo Alto), поэтому HTTPS из контейнеров, агент ngrok и пакеты `xunit.analyzers` там не работают — см. `docs/kb/issues.md`.

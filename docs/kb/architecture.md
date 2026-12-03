@@ -186,4 +186,7 @@ Serilog: консоль и файл `logs/app-YYYYMMDD.log`, 14 файлов. В
 На push в `main` и на каждый PR:
 1. **Build and test:** restore, build (Release, предупреждения = ошибки), `dotnet test`. Интеграционные тесты работают с Docker на раннере.
 2. **Mini App lint and build:** `npm ci`, `npm run lint` (oxlint), `npm run build` (tsc + Vite) в `web/`.
-3. **Docker image and compose smoke test:** `.env` из шаблона, `docker compose up -d --build`, ожидание `/health/ready`, логи, `down -v`.
+3. **Docker image and compose smoke test:** `.env` из шаблона, `docker compose up -d --build`, ожидание `/health/ready`, логи, `down -v`;
+   затем проверка серверных файлов `deploy/` (`compose config`, shellcheck).
+4. **Publish image to GHCR** — только push в `main` после трёх задач выше: образ `ghcr.io/romasakh27/epic-free-games-bot`
+   с тегами `latest` и `sha-<коммит>`, версия приложения `1.0.0+<коммит>`. Сервер забирает его сам — см. [deployment.md](deployment.md).

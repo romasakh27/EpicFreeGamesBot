@@ -2,6 +2,15 @@
 
 Новые записи — сверху. Кратко: дата, что сделано, что выяснилось, что изменено в репозитории.
 
+## 2026-12-03 — подготовка CI/CD на локальный сервер
+
+- Ветка `server-cicd`. Решение 42 в DESIGN: pull-модель — CI публикует образ в GHCR, сервер забирает его таймером systemd. Self-hosted runner отвергнут (публичный репозиторий).
+- CI: job `publish` (только `main`, после `dotnet`/`web`/`compose`) — `ghcr.io/romasakh27/epic-free-games-bot:{latest,sha-…}`; проверка `deploy/` (compose config, shellcheck) в job `compose`.
+- `deploy/`: `compose.yaml` (образ из GHCR, ngrok всегда включён, порт БД закрыт), `.env.example`, `update.sh` (бэкап → обновление → `/health/ready` → откат, `state/failed-image`), `install-systemd.sh`, юниты таймера. `.gitattributes`: `*.sh` — LF.
+- Dockerfile: `SOURCE_REVISION` → версия `1.0.0+<коммит>` в «Статусе бота» (проверено сборкой образа локально). shellcheck чистый (через контейнер `koalaman/shellcheck`).
+- Документ `deployment.md`: первая установка, перенос данных с домашнего ПК, выкатка, откат, проблемы. Сервер не настроен; на нём **[не проверено]**.
+- После вливания в `main` владельцу нужно сделать пакет GHCR публичным (иначе сервер не скачает образ без логина).
+
 ## 2026-12-03 — этап 4: Excel (домашний ПК)
 
 - Ветка `stage-4-excel`. ClosedXML 0.105.1. Домен: `Game.FromImport`, `AttachSlug`; `IGameRepository.GetAllAsync`.

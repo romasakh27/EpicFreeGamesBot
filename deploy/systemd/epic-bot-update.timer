@@ -1,0 +1,11 @@
+# Проверять новый образ каждые 5 минут (и через 2 минуты после загрузки сервера).
+[Unit]
+Description=Epic Free Games Bot: check for a new image every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+RandomizedDelaySec=30
+
+[Install]
+WantedBy=timers.target

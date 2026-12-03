@@ -24,3 +24,12 @@ export function describeError(error: unknown): ErrorText {
       return { title: 'Ошибка', text: error.message }
   }
 }
+
+/** Ошибка действия в админ-панели: здесь важнее текст сервера («Недостаточно прав», «Недоступно для статуса»). */
+export function describeActionError(error: unknown): ErrorText {
+  if (error instanceof ApiError && [400, 403, 404, 409].includes(error.status)) {
+    return { title: 'Не получилось', text: error.message }
+  }
+
+  return describeError(error)
+}

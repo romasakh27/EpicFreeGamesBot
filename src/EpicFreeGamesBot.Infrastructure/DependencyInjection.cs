@@ -1,4 +1,5 @@
 using EpicFreeGamesBot.Application.Abstractions;
+using EpicFreeGamesBot.Application.Admin;
 using EpicFreeGamesBot.Application.MiniApp;
 using EpicFreeGamesBot.Domain.Games;
 using EpicFreeGamesBot.Domain.Giveaways;
@@ -36,6 +37,10 @@ public static class DependencyInjection
         {
             AddScheduling(services);
         }
+        else
+        {
+            services.AddSingleton<IEpicCheckScheduler, DisabledEpicCheckScheduler>();
+        }
 
         return services;
     }
@@ -63,6 +68,7 @@ public static class DependencyInjection
         services.AddScoped<IGiveawayDeliveryLog, GiveawayDeliveryLog>();
         services.AddScoped<IEpicCheckLog, EpicCheckLog>();
         services.AddScoped<IMiniAppQueries, MiniAppQueries>();
+        services.AddScoped<IAdminQueries, AdminQueries>();
 
         services.AddSingleton<DatabaseReadiness>();
         services.AddHostedService<DatabaseInitializer>();
@@ -108,8 +114,9 @@ public static class DependencyInjection
         });
         services.AddQuartzHostedService(options => options.WaitForJobsToComplete = true);
 
-        services.AddSingleton<JobScheduler>();
-        services.AddHostedService(provider => provider.GetRequiredService<JobScheduler>());
+        services.AddSingleton<QuartzEpicCheckScheduler>();
+        services.AddSingleton<IEpicCheckScheduler>(provider => provider.GetRequiredService<QuartzEpicCheckScheduler>());
+        services.AddHostedService<JobScheduler>();
     }
 
     /// <summary>Предупреждение в логе при старте без токена бота.</summary>

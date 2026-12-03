@@ -2,6 +2,15 @@
 
 Новые записи — сверху. Кратко: дата, что сделано, что выяснилось, что изменено в репозитории.
 
+## 2026-12-03 — этап 3: админ-панель (домашний ПК)
+
+- Ветка `stage-3-admin-panel`. Домен: `User.ChangeStatus`/`ChangeRole` с правилами §6.2 (`UserChangeResult`), события `UserUnblocked`, `UserRoleChanged`; `BotSettings.Validate`/`Update` → `SettingsChanged`.
+- Application: сценарии админки (`Admin/*`), порт `IEpicCheckScheduler`, `AppInfo`; обработчики: разблокировка и смена роли → сообщение пользователю, `SettingsChanged` → перепланировка.
+- Infrastructure: `AdminQueries`, `QuartzEpicCheckScheduler` (Quartz 4: `NextFireTimeUtc`/`PreviousFireTimeUtc` — свойства, а не методы; выполняющиеся задачи — `QueryFireInstances`), `JobScheduler` ставит задачи только при старте.
+- Host: `/api/admin/*`, в CORS добавлен POST; `/api/me` отдаёт `id`. Фронт: вкладка «Админка» (Заявки, Люди, Статус, Настройки), подтверждение опасных действий через `showPopup`.
+- Тесты: 120 (105 юнит + 15 интеграционных), все зелёные; общий сценарий API-тестов вынесен в `MiniAppScenario`. Фронт: lint и build проходят. Решения 35–38 в DESIGN.
+- Контейнер `app` пересобран с новым бэкендом; через туннель: `/api/admin/status` без авторизации → 401, preflight POST с origin Pages → 204. Фронт админки появится на Pages после вливания в `main`.
+
 ## 2026-12-03 — этап 2: Mini App (домашний ПК)
 
 - Развёрнут домашний ПК: поставлен .NET SDK 10.0.404 (был только 9), впервые запущена машина Podman; TLS-расшифровки нет, `xunit.analyzers` скачивается. Подробности — issues.md, «Среда: домашний ПК». Базовые 69 тестов прошли до изменений.

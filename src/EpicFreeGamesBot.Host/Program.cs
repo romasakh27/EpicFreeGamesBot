@@ -56,6 +56,7 @@ try
     app.UseAuthentication();
     app.UseAuthorization();
     app.MapMiniAppApi();
+    app.MapAdminApi();
 
     // live — процесс жив; ready — готов работать (доступна БД).
     app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });

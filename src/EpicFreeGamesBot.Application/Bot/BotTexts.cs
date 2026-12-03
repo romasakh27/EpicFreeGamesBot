@@ -70,6 +70,12 @@ public static class BotTexts
 
     public const string EpicRecovered = "✅ Проверка Epic восстановлена.";
 
+    public const string Unblocked = "🔓 Доступ к боту восстановлен.";
+
+    public const string AdminGranted = "🛡 Вам выдана роль администратора. Админ-панель — во вкладке «Админка» в Mini App.";
+
+    public const string AdminRevoked = "Роль администратора снята.";
+
     /// <summary>Ответ пользователю без доступа: по статусу заявки (DESIGN.md §3.2).</summary>
     public static string ForStatus(UserStatus status) =>
         status == UserStatus.Rejected ? Rejected

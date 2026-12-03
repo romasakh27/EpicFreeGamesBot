@@ -11,10 +11,10 @@ public static class MiniAppPolicies
     /// <summary>Любой одобренный пользователь.</summary>
     public const string User = nameof(User);
 
-    /// <summary>Одобренный Admin или Owner (админ-панель, этап 3).</summary>
+    /// <summary>Одобренный Admin или Owner (админ-панель).</summary>
     public const string Admin = nameof(Admin);
 
-    /// <summary>Только Owner (настройки, роли — этап 3).</summary>
+    /// <summary>Только Owner (настройки, роли).</summary>
     public const string Owner = nameof(Owner);
 }
 
@@ -23,7 +23,7 @@ public static class MiniAppSetup
     /// <summary>Заголовки, которые фронт с GitHub Pages шлёт в API через ngrok.</summary>
     private static readonly string[] AllowedHeaders = ["Authorization", "Content-Type", "ngrok-skip-browser-warning"];
 
-    private static readonly string[] AllowedMethods = ["GET", "PUT", "PATCH", "DELETE"];
+    private static readonly string[] AllowedMethods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
     public static IServiceCollection AddMiniApp(this IServiceCollection services, IConfiguration configuration)
     {

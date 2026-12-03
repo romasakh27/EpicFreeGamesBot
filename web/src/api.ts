@@ -7,6 +7,7 @@ export type MyGamesSort = 'added' | 'title'
 export type Role = 'user' | 'admin' | 'owner'
 
 export interface Me {
+  id: string
   name: string
   username: string | null
   role: Role
@@ -45,13 +46,75 @@ export interface CatalogPage {
   total: number
 }
 
-/** Ошибка API: status = 0 — сеть или сервер недоступен. */
+// Админ-панель (DESIGN.md §4.4)
+
+export type UserStatus = 'pending' | 'approved' | 'rejected' | 'blocked'
+
+export interface AdminUser {
+  id: string
+  telegramId: number
+  name: string
+  username: string | null
+  role: Role
+  status: UserStatus
+  notificationsEnabled: boolean
+  createdAt: string
+  statusChangedAt: string
+  collectionCount: number
+  ignoredCount: number
+}
+
+export interface EpicCheckRun {
+  startedAt: string
+  finishedAt: string
+  success: boolean
+  giveawaysFound: number
+  newGiveaways: number
+  error: string | null
+}
+
+export interface BotStatus {
+  version: string
+  startedAt: string
+  schedulerEnabled: boolean
+  checkRunning: boolean
+  epicCheckIntervalMinutes: number
+  nextCheckAt: string | null
+  lastCheck: EpicCheckRun | null
+  recentErrors: EpicCheckRun[]
+  counts: {
+    pendingUsers: number
+    approvedUsers: number
+    rejectedUsers: number
+    blockedUsers: number
+    games: number
+    giveaways: number
+    activeGiveaways: number
+  }
+}
+
+export interface Settings {
+  epicCheckIntervalMinutes: number
+  epicCountry: string
+  epicLocale: string
+  timeZoneId: string
+  registrationOpen: boolean
+  maintenanceMode: boolean
+}
+
+export interface SavedSettings extends Settings {
+  updatedAt: string
+}
+
+/** Ошибка API: status = 0 — сеть или сервер недоступен; fields — ошибки проверки по полям (400). */
 export class ApiError extends Error {
   readonly status: number
+  readonly fields: Record<string, string[]>
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, fields: Record<string, string[]> = {}) {
     super(message)
     this.status = status
+    this.fields = fields
   }
 }
 
@@ -80,10 +143,11 @@ export function createApi(initData: string) {
     }
 
     if (!response.ok) {
-      throw new ApiError(response.status, await errorMessage(response))
+      const problem = await readProblem(response)
+      throw new ApiError(response.status, problem.message, problem.fields)
     }
 
-    return (response.status === 204 ? undefined : await response.json()) as T
+    return (response.status === 204 || response.status === 202 ? undefined : await response.json()) as T
   }
 
   return {
@@ -94,6 +158,19 @@ export function createApi(initData: string) {
     setStatus: (gameId: string, status: GameStatus) => request<void>('PUT', `/api/my/games/${gameId}`, { status }),
     clearStatus: (gameId: string) => request<void>('DELETE', `/api/my/games/${gameId}`),
     catalog: (q: string, page: number) => request<CatalogPage>('GET', `/api/giveaways?${query({ q, page: String(page) })}`),
+
+    admin: {
+      users: (status?: UserStatus) =>
+        request<AdminUser[]>('GET', `/api/admin/users?${query({ status: status ?? '' })}`),
+      setUserStatus: (userId: string, status: Exclude<UserStatus, 'pending'>) =>
+        request<void>('PATCH', `/api/admin/users/${userId}/status`, { status }),
+      setUserRole: (userId: string, role: Exclude<Role, 'owner'>) =>
+        request<void>('PATCH', `/api/admin/users/${userId}/role`, { role }),
+      status: () => request<BotStatus>('GET', '/api/admin/status'),
+      checkEpicNow: () => request<void>('POST', '/api/admin/epic-check'),
+      settings: () => request<SavedSettings>('GET', '/api/admin/settings'),
+      saveSettings: (settings: Settings) => request<SavedSettings>('PUT', '/api/admin/settings', settings),
+    },
   }
 }
 
@@ -109,11 +186,14 @@ function query(params: Record<string, string>) {
   return search.toString()
 }
 
-async function errorMessage(response: Response) {
+async function readProblem(response: Response): Promise<{ message: string; fields: Record<string, string[]> }> {
+  const fallback = response.status === 403 ? 'Недостаточно прав.' : `Ошибка ${response.status}`
   try {
-    const problem = (await response.json()) as { detail?: string; title?: string }
-    return problem.detail ?? problem.title ?? `Ошибка ${response.status}`
+    const problem = (await response.json()) as { detail?: string; title?: string; errors?: Record<string, string[]> }
+    const fields = problem.errors ?? {}
+    const firstField = Object.values(fields)[0]?.[0]
+    return { message: problem.detail ?? firstField ?? problem.title ?? fallback, fields }
   } catch {
-    return `Ошибка ${response.status}`
+    return { message: fallback, fields: {} }
   }
 }

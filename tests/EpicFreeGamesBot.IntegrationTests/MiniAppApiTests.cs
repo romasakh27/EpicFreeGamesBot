@@ -15,6 +15,8 @@ using EpicFreeGamesBot.Infrastructure.Telegram;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
+using static EpicFreeGamesBot.IntegrationTests.MiniAppScenario;
+
 namespace EpicFreeGamesBot.IntegrationTests;
 
 /// <summary>
@@ -23,26 +25,12 @@ namespace EpicFreeGamesBot.IntegrationTests;
 /// </summary>
 public class MiniAppApiTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
-    private static readonly TelegramUserInfo Owner = new(1001, "Owner", "owner");
-    private static readonly TelegramUserInfo Friend = new(2002, "Friend", "friend");
-    private static readonly TelegramUserInfo Pending = new(3003, "Pending", null);
-    private static readonly TelegramUserInfo Stranger = new(4004, "Stranger", null);
-
-    private static readonly DateTime WeekStart = DateTime.UtcNow.Date.AddDays(-1);
-    private static readonly TimeSpan Week = TimeSpan.FromDays(7);
-
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
-    };
-
-    private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task Access_requires_valid_init_data_and_approved_user()
     {
         postgres.RequireDocker();
-        await using var app = await StartWithUsersAsync();
+        await using var app = await StartWithUsersAsync(postgres);
         using var client = app.CreateClient();
 
         // Без заголовка и с подделанной подписью — 401.
@@ -73,7 +61,7 @@ public class MiniAppApiTests(PostgresFixture postgres) : IClassFixture<PostgresF
     public async Task Statuses_are_shared_between_mini_app_and_chat_buttons()
     {
         postgres.RequireDocker();
-        await using var app = await StartWithUsersAsync();
+        await using var app = await StartWithUsersAsync(postgres);
         using var client = app.CreateClient();
         var alphaId = await GameIdAsync(app, "Alpha");
         var betaId = await GameIdAsync(app, "Beta");
@@ -127,7 +115,7 @@ public class MiniAppApiTests(PostgresFixture postgres) : IClassFixture<PostgresF
     public async Task Catalog_lists_only_giveaway_games_newest_first_with_my_status()
     {
         postgres.RequireDocker();
-        await using var app = await StartWithUsersAsync();
+        await using var app = await StartWithUsersAsync(postgres);
         using var client = app.CreateClient();
         var alphaId = await GameIdAsync(app, "Alpha");
 
@@ -165,7 +153,7 @@ public class MiniAppApiTests(PostgresFixture postgres) : IClassFixture<PostgresF
     public async Task Notifications_toggle_and_validation_errors()
     {
         postgres.RequireDocker();
-        await using var app = await StartWithUsersAsync();
+        await using var app = await StartWithUsersAsync(postgres);
         using var client = app.CreateClient();
 
         await SendOkAsync(client, Request(HttpMethod.Patch, "/api/me/notifications", Friend, new { enabled = false }));
@@ -188,7 +176,7 @@ public class MiniAppApiTests(PostgresFixture postgres) : IClassFixture<PostgresF
     public async Task Maintenance_mode_closes_mini_app_for_regular_users_only()
     {
         postgres.RequireDocker();
-        await using var app = await StartWithUsersAsync();
+        await using var app = await StartWithUsersAsync(postgres);
         using var client = app.CreateClient();
 
         await app.InScopeAsync(services =>
@@ -203,7 +191,7 @@ public class MiniAppApiTests(PostgresFixture postgres) : IClassFixture<PostgresF
     public async Task Cors_allows_only_the_mini_app_origin()
     {
         postgres.RequireDocker();
-        await using var app = await StartWithUsersAsync();
+        await using var app = await StartWithUsersAsync(postgres);
         using var client = app.CreateClient();
 
         var allowed = await client.SendAsync(Preflight(TestApp.MiniAppOrigin), Ct);
@@ -222,79 +210,4 @@ public class MiniAppApiTests(PostgresFixture postgres) : IClassFixture<PostgresF
             return request;
         }
     }
-
-    /// <summary>
-    /// Owner и одобренный Friend, Pending с заявкой; раздачи: Alpha (прошлая неделя, запомнена первой проверкой)
-    /// и Beta (текущая, разослана обоим).
-    /// </summary>
-    private async Task<TestApp> StartWithUsersAsync()
-    {
-        var app = await TestApp.StartAsync(postgres);
-        var code = app.Services.GetRequiredService<OwnerClaimCodeStore>().Generate();
-        await app.SendAsync(new ClaimOwnerCommand(Owner, Owner.Id, code));
-
-        await app.SendAsync(new StartCommand(Friend, Friend.Id));
-        var friendId = await app.InScopeAsync(async services =>
-            (await services.GetRequiredService<IUserRepository>().GetByTelegramIdAsync(Friend.Id, Ct))!.Id);
-        await app.SendAsync(new ModerationButtonCommand(Owner, Owner.Id, 0, "approve", Approve: true, friendId));
-        await app.SendAsync(new StartCommand(Pending, Pending.Id));
-
-        app.Epic.Offers = [FakeEpicClient.Offer("Alpha", WeekStart.AddDays(-7), Week)];
-        await RunEpicCheckAsync(app);
-        app.Epic.Offers = [FakeEpicClient.Offer("Beta", WeekStart, Week)];
-        await RunEpicCheckAsync(app);
-        return app;
-    }
-
-    private static Task<EpicCheckResult> RunEpicCheckAsync(TestApp app) =>
-        app.InScopeAsync(services => services.GetRequiredService<EpicCheckService>().RunAsync(Ct));
-
-    private static string InitData(TelegramUserInfo user, string botToken = TestApp.BotToken) =>
-        TelegramInitData.Sign(
-            new Dictionary<string, string>
-            {
-                ["user"] = JsonSerializer.Serialize(new { id = user.Id, first_name = user.Name, username = user.Username }),
-                ["auth_date"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(),
-                ["query_id"] = "test",
-            },
-            botToken);
-
-    private static HttpRequestMessage Request(HttpMethod method, string url, TelegramUserInfo user, object? body = null)
-    {
-        var request = new HttpRequestMessage(method, url);
-        request.Headers.Authorization = new AuthenticationHeaderValue("tma", InitData(user));
-        if (body is not null)
-        {
-            request.Content = JsonContent.Create(body);
-        }
-
-        return request;
-    }
-
-    private static async Task<T> GetAsync<T>(HttpClient client, string url, TelegramUserInfo user)
-    {
-        using var response = await client.SendAsync(Request(HttpMethod.Get, url, user), Ct);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<T>(Json, Ct))!;
-    }
-
-    private static async Task SendOkAsync(HttpClient client, HttpRequestMessage request)
-    {
-        using var response = await client.SendAsync(request, Ct);
-        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-    }
-
-    private static async Task<HttpStatusCode> StatusAsync(HttpClient client, HttpRequestMessage request)
-    {
-        using var response = await client.SendAsync(request, Ct);
-        return response.StatusCode;
-    }
-
-    private static Task<Guid> GameIdAsync(TestApp app, string title) =>
-        app.InScopeAsync(async services =>
-            (await services.GetRequiredService<IGameRepository>().FindByNormalizedTitleAsync(title.ToLowerInvariant(), Ct))!.Id);
-
-    private static Task<UserGameStatus?> GameStatusAsync(TestApp app, long telegramId, Guid gameId) =>
-        app.InScopeAsync(async services =>
-            (await services.GetRequiredService<IUserRepository>().GetByTelegramIdAsync(telegramId, Ct))!.GetGameStatus(gameId));
 }

@@ -12,6 +12,7 @@ import {
   mountViewport,
   openLink,
   retrieveRawInitData,
+  showPopup,
 } from '@telegram-apps/sdk-react'
 
 /**
@@ -64,4 +65,27 @@ export function notifySuccess() {
 
 export function notifyError() {
   hapticFeedbackNotificationOccurred.ifAvailable('error')
+}
+
+/**
+ * Подтверждение опасного действия: нативное окно Telegram, вне Telegram — window.confirm.
+ * @returns true, если пользователь нажал кнопку действия.
+ */
+export async function confirmAction(message: string, action: string): Promise<boolean> {
+  const [shown, result] = showPopup.ifAvailable({
+    message,
+    buttons: [
+      { id: 'confirm', type: 'destructive', text: action },
+      { id: 'cancel', type: 'cancel' },
+    ],
+  })
+  if (shown) {
+    try {
+      return (await result) === 'confirm'
+    } catch {
+      return false
+    }
+  }
+
+  return window.confirm(message)
 }

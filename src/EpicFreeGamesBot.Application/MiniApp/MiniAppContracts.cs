@@ -7,6 +7,7 @@ public sealed record MiniAppIdentity(Guid UserId, UserRole Role, UserStatus Stat
 
 /// <summary>Профиль текущего пользователя для Mini App (<c>GET /api/me</c>).</summary>
 public sealed record MeDto(
+    Guid Id,
     string Name,
     string? Username,
     string Role,

@@ -45,6 +45,7 @@ public sealed class GetMeQueryHandler(IUserRepository users, IBotSettingsReposit
 
         var current = await settings.GetAsync(cancellationToken);
         return new MeDto(
+            user.Id,
             user.Name,
             user.Username,
             user.Role.Name.ToLowerInvariant(),

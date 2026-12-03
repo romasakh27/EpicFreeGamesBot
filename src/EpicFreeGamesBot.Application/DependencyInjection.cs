@@ -1,8 +1,10 @@
+using EpicFreeGamesBot.Application.Admin;
 using EpicFreeGamesBot.Application.Bot.Commands;
 using EpicFreeGamesBot.Application.DomainEvents;
 using EpicFreeGamesBot.Application.Giveaways;
 using EpicFreeGamesBot.Application.Owner;
 using EpicFreeGamesBot.Application.Users;
+using EpicFreeGamesBot.Domain.Settings;
 using EpicFreeGamesBot.Domain.Users;
 using Mediator;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +21,7 @@ public static class DependencyInjection
     {
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<OwnerClaimCodeStore>();
+        services.AddSingleton<AppInfo>();
 
         services.AddScoped<CurrentUserContext>();
         services.AddScoped(typeof(IPipelineBehavior<,>), typeof(AccessGateBehavior<,>));
@@ -31,6 +34,9 @@ public static class DependencyInjection
         services.AddScoped<IDomainEventHandler<UserRegistered>, UserRegisteredHandler>();
         services.AddScoped<IDomainEventHandler<UserApproved>, UserApprovedHandler>();
         services.AddScoped<IDomainEventHandler<UserRejected>, UserRejectedHandler>();
+        services.AddScoped<IDomainEventHandler<UserUnblocked>, UserUnblockedHandler>();
+        services.AddScoped<IDomainEventHandler<UserRoleChanged>, UserRoleChangedHandler>();
+        services.AddScoped<IDomainEventHandler<SettingsChanged>, SettingsChangedHandler>();
 
         return services;
     }

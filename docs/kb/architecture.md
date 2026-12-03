@@ -76,7 +76,7 @@ Mini App (GitHub Pages) ──XHR + Authorization: tma <initData>──> ngrok �
 
 | Метод и путь | Что делает |
 |---|---|
-| `GET /api/me` | `name`, `username`, `role` (`user`/`admin`/`owner`), `notificationsEnabled`, `timeZone` (для дат на фронте) |
+| `GET /api/me` | `id`, `name`, `username`, `role` (`user`/`admin`/`owner`), `notificationsEnabled`, `timeZone` (для дат на фронте) |
 | `PATCH /api/me/notifications` | `{ "enabled": bool }` → 204 |
 | `GET /api/my/games?status=collection\|ignored&sort=added\|title&q=` | Коллекция или игнор: `id`, `title`, `imageUrl`, `storeUrl`, `addedAt`, `source` (`giveaway`/`import`/`catalog`). По умолчанию `sort=added` (новые сверху) |
 | `PUT /api/my/games/{gameId}` | `{ "status": "collection\|ignored" }` → 204; 404 — нет игры. Новая запись получает источник `catalog`, у существующей источник сохраняется |
@@ -85,9 +85,28 @@ Mini App (GitHub Pages) ──XHR + Authorization: tma <initData>──> ngrok �
 
 Поиск (`q`) идёт по нормализованному названию (без регистра, ™/®/©, пунктуации — как сопоставление игр).
 Аутентификация — `src/EpicFreeGamesBot.Host/MiniApp/TelegramInitDataAuthentication.cs`, проверка подписи — `src/EpicFreeGamesBot.Infrastructure/Telegram/TelegramInitData.cs`.
-Политики `Admin` и `Owner` объявлены заранее для этапа 3.
+Политики `Admin` и `Owner` — для админ-панели (ниже).
 
-**CORS:** только origin из `MiniApp:Url`; заголовки `Authorization`, `Content-Type`, `ngrok-skip-browser-warning`; методы GET/PUT/PATCH/DELETE.
+### API админ-панели (`/api/admin`, этап 3)
+
+Политика `Admin` (одобренный Admin или Owner); роли и настройки — `Owner`. Режим обслуживания админов не касается.
+Правила «кто над кем» (DESIGN §6.2) — в агрегате `User` (`ChangeStatus`, `ChangeRole`).
+Ответы: 400 — неверное значение (в `errors` по полям), 403 — нет права (над собой, над Owner, Admin меняет роль),
+404 — нет пользователя, 409 — переход не предусмотрен (например, отклонить одобренного).
+
+| Метод и путь | Что делает |
+|---|---|
+| `GET /api/admin/users?status=` | Пользователи, новые сверху (`status`: `pending`, `approved`, `rejected`, `blocked`; без него — все): `id`, `telegramId`, `name`, `username`, `role`, `status`, `notificationsEnabled`, `createdAt`, `statusChangedAt`, `collectionCount`, `ignoredCount` |
+| `PATCH /api/admin/users/{id}/status` | `{ "status": … }` — `approved`, `rejected` или `blocked` → 204. Переходы: Pending → Approved/Rejected/Blocked; Approved → Blocked; Rejected → Approved/Blocked; Blocked → Approved. Сообщения пользователю — как из чата (одобрена + текущие раздачи, отклонена) и «доступ восстановлен» при разблокировке; при блокировке сообщения нет |
+| `PATCH /api/admin/users/{id}/role` | Owner: `{ "role": … }` — `admin` или `user` → 204. Админом можно сделать только одобренного; Owner не передаётся. Пользователю — сообщение о роли |
+| `GET /api/admin/status` | `version`, `startedAt`, `schedulerEnabled`, `checkRunning`, `epicCheckIntervalMinutes`, `nextCheckAt`, `lastCheck`, `recentErrors` (5 последних), `counts` |
+| `POST /api/admin/epic-check` | «Проверить Epic сейчас» → 202 (Quartz `TriggerJob`; параллельно с идущей проверкой не выполнится); 503 — планировщик выключен |
+| `GET /api/admin/settings`, `PUT /api/admin/settings` | Owner. Все поля: `epicCheckIntervalMinutes` (15…1440), `epicCountry` (2 буквы), `epicLocale` (`ru`, `en-US`), `timeZoneId` (IANA), `registrationOpen`, `maintenanceMode`. PUT → 200 с новыми настройками |
+
+**Новый интервал без перезапуска:** `PUT /settings` → событие `SettingsChanged` → `SettingsChangedHandler` → `IEpicCheckScheduler.RescheduleAsync`
+(`QuartzEpicCheckScheduler`): следующая проверка — через новый интервал после прошлой плановой, а если этот момент уже прошёл — сразу.
+
+**CORS:** только origin из `MiniApp:Url`; заголовки `Authorization`, `Content-Type`, `ngrok-skip-browser-warning`; методы GET/POST/PUT/PATCH/DELETE.
 
 **Кнопка меню:** при каждом старте long polling бот вызывает `setChatMenuButton` (текст «Коллекция», адрес `MiniApp:Url`).
 

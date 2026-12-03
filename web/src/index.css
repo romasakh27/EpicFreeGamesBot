@@ -38,6 +38,7 @@ body {
 }
 
 button,
+select,
 input {
   font: inherit;
   color: inherit;
@@ -358,4 +359,78 @@ input {
 
 .tab-label {
   font-size: 11px;
+}
+
+/* Админ-панель */
+
+.section-title {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.user-card {
+  gap: 6px;
+}
+
+.user-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.status-row {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 2px 0;
+}
+
+.status-row > span:last-child {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.status-error {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.form {
+  gap: 10px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field .hint {
+  font-size: 13px;
+}
+
+.input {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--separator);
+  border-radius: 10px;
+  background: var(--bg);
+  outline: none;
+}
+
+.field-error {
+  color: var(--destructive);
+  font-size: 13px;
+}
+
+.save {
+  padding: 11px;
+  font-size: 15px;
+}
+
+.center {
+  text-align: center;
 }

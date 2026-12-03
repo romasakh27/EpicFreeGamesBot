@@ -97,6 +97,72 @@ public sealed class User : Entity, IAggregateRoot
     }
 
     /// <summary>
+    /// Смена статуса из админ-панели (DESIGN.md §3.2, §6.2). Переходы:
+    /// Pending → Approved / Rejected / Blocked; Approved → Blocked; Rejected → Approved / Blocked; Blocked → Approved.
+    /// Действовать может одобренный Admin или Owner, но не над собой и не над Owner.
+    /// </summary>
+    public UserChangeResult ChangeStatus(User actor, UserStatus status, DateTime now)
+    {
+        if (!actor.IsAdmin || actor.Id == Id || IsOwner)
+        {
+            return UserChangeResult.Forbidden;
+        }
+
+        if (Status == status)
+        {
+            return UserChangeResult.Unchanged;
+        }
+
+        var previous = Status;
+        var allowed =
+            status == UserStatus.Approved ? previous != UserStatus.Approved
+            : status == UserStatus.Rejected ? previous == UserStatus.Pending
+            : status == UserStatus.Blocked;
+        if (!allowed)
+        {
+            return UserChangeResult.InvalidTransition;
+        }
+
+        SetStatus(status, now);
+        if (status == UserStatus.Approved)
+        {
+            AddDomainEvent(previous == UserStatus.Blocked ? new UserUnblocked(Id) : new UserApproved(Id));
+        }
+        else if (status == UserStatus.Rejected)
+        {
+            AddDomainEvent(new UserRejected(Id));
+        }
+
+        return UserChangeResult.Changed;
+    }
+
+    /// <summary>
+    /// Выдать или снять роль Admin (DESIGN.md §3.1, §6.2). Только Owner; роль Owner так не передаётся и не снимается.
+    /// Админом можно сделать только одобренного пользователя.
+    /// </summary>
+    public UserChangeResult ChangeRole(User actor, UserRole role)
+    {
+        if (!actor.IsOwner || !actor.IsApproved || actor.Id == Id || IsOwner || role == UserRole.Owner)
+        {
+            return UserChangeResult.Forbidden;
+        }
+
+        if (Role == role)
+        {
+            return UserChangeResult.Unchanged;
+        }
+
+        if (role == UserRole.Admin && !IsApproved)
+        {
+            return UserChangeResult.InvalidTransition;
+        }
+
+        Role = role;
+        AddDomainEvent(new UserRoleChanged(Id, role));
+        return UserChangeResult.Changed;
+    }
+
+    /// <summary>
     /// Холодный старт (DESIGN.md §3.4): пользователь становится Owner и получает доступ.
     /// Событие одобрения не публикуется — сценарий /claim сам отвечает пользователю.
     /// </summary>

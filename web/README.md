@@ -1,7 +1,8 @@
 # Mini App (фронт)
 
-Telegram Mini App бота: вкладки «Коллекция», «Игнор», «Раздачи» (каталог всех раздач) и «Профиль» (переключатель уведомлений).
-Замысел — `docs/DESIGN.md` §4.3, API — `docs/kb/architecture.md` («API Mini App»).
+Telegram Mini App бота: вкладки «Коллекция», «Игнор», «Раздачи» (каталог всех раздач), «Профиль» (переключатель уведомлений)
+и для Admin/Owner — «Админка» (заявки, пользователи и роли, статус бота, настройки — только Owner).
+Замысел — `docs/DESIGN.md` §4.3–4.4, API — `docs/kb/architecture.md` («API Mini App», «API админ-панели»).
 
 Стек: React 19, TypeScript, Vite, `@telegram-apps/sdk-react` v3. UI — свои компоненты на CSS-переменных темы Telegram
 (`--tg-theme-*`): `@telegram-apps/telegram-ui` поддерживает только React 18.
@@ -20,11 +21,12 @@ npm run build   # проверка типов и сборка в dist/
 | Файл | Что делает |
 |---|---|
 | `src/main.tsx` | Запуск SDK (`initTelegram`) до первого рендера |
-| `src/telegram.ts` | SDK: тема в CSS-переменные, `ready`, развернуть, `initData`, ссылки, вибро-отклик |
+| `src/telegram.ts` | SDK: тема в CSS-переменные, `ready`, развернуть, `initData`, ссылки, вибро-отклик, окно подтверждения (`confirmAction`) |
 | `src/api.ts` | Клиент API: `Authorization: tma <initData>`, `ngrok-skip-browser-warning: 1`, адрес из `VITE_API_BASE_URL` |
-| `src/errors.ts` | Тексты ошибок: 401 — открыть заново, 403 — «Нет доступа, напишите боту /start», 503 — обслуживание |
+| `src/errors.ts` | Тексты ошибок: 401 — открыть заново, 403 — «Нет доступа, напишите боту /start», 503 — обслуживание; в админке — текст сервера (`describeActionError`) |
 | `src/App.tsx` | Загрузка профиля, вкладки. Экран монтируется заново при смене вкладки — данные всегда свежие |
 | `src/screens/*` | Экраны вкладок |
+| `src/screens/AdminScreen.tsx`, `src/screens/admin/*` | Админка: заявки и пользователи (`UsersSection`), статус бота и «Проверить Epic сейчас» (`BotStatusSection`), настройки (`SettingsSection`) |
 | `src/components.tsx` | Карточка игры, поиск, переключатели, нижняя панель |
 
 ## Сборка для GitHub Pages

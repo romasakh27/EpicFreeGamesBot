@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { createApi, type Api, type Me } from './api'
 import { ErrorNotice, Loading, Notice, TabBar, type Tab } from './components'
 import { describeError, type ErrorText } from './errors'
+import { AdminScreen } from './screens/AdminScreen'
 import { CatalogScreen } from './screens/CatalogScreen'
 import { MyGamesScreen } from './screens/MyGamesScreen'
 import { ProfileScreen } from './screens/ProfileScreen'
 
-type TabValue = 'collection' | 'ignored' | 'catalog' | 'profile'
+type TabValue = 'collection' | 'ignored' | 'catalog' | 'profile' | 'admin'
 
 const tabs: Tab<TabValue>[] = [
   { value: 'collection', label: 'Коллекция', icon: '✅' },
@@ -14,6 +15,9 @@ const tabs: Tab<TabValue>[] = [
   { value: 'catalog', label: 'Раздачи', icon: '🎁' },
   { value: 'profile', label: 'Профиль', icon: '👤' },
 ]
+
+/** Вкладка админ-панели — только Admin и Owner (DESIGN.md §4.4). */
+const adminTab: Tab<TabValue> = { value: 'admin', label: 'Админка', icon: '🛡' }
 
 export default function App({ initData }: { initData: string | undefined }) {
   const api = useMemo(() => (initData ? createApi(initData) : null), [initData])
@@ -48,6 +52,8 @@ function Main({ api }: { api: Api }) {
     return <Loading />
   }
 
+  const isAdmin = me.role === 'admin' || me.role === 'owner'
+
   // Экран монтируется заново при смене вкладки — данные всегда свежие (статусы могли поменяться в чате).
   return (
     <div className="app">
@@ -56,8 +62,9 @@ function Main({ api }: { api: Api }) {
         {tab === 'ignored' && <MyGamesScreen key="ignored" api={api} status="ignored" timeZone={me.timeZone} />}
         {tab === 'catalog' && <CatalogScreen api={api} timeZone={me.timeZone} />}
         {tab === 'profile' && <ProfileScreen api={api} me={me} onChange={setMe} />}
+        {tab === 'admin' && isAdmin && <AdminScreen api={api} me={me} />}
       </main>
-      <TabBar tabs={tabs} value={tab} onChange={setTab} />
+      <TabBar tabs={isAdmin ? [...tabs, adminTab] : tabs} value={tab} onChange={setTab} />
     </div>
   )
 }

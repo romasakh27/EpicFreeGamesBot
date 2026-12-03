@@ -10,3 +10,9 @@ public sealed record UserApproved(Guid UserId) : DomainEventBase;
 
 /// <summary>Заявка отклонена: пользователю — уведомление.</summary>
 public sealed record UserRejected(Guid UserId) : DomainEventBase;
+
+/// <summary>Админ снял блокировку: пользователю — сообщение, что доступ восстановлен.</summary>
+public sealed record UserUnblocked(Guid UserId) : DomainEventBase;
+
+/// <summary>Owner выдал или снял роль Admin: пользователю — сообщение о новой роли.</summary>
+public sealed record UserRoleChanged(Guid UserId, UserRole Role) : DomainEventBase;

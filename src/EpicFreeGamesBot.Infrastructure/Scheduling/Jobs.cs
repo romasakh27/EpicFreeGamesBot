@@ -11,7 +11,7 @@ namespace EpicFreeGamesBot.Infrastructure.Scheduling;
 
 /// <summary>
 /// Проверка Epic (DESIGN.md §7.4). Не запускается параллельно сама с собой
-/// (плановый запуск и будущая кнопка «Проверить сейчас» не пересекутся).
+/// (плановый запуск и кнопка «Проверить Epic сейчас» не пересекутся).
 /// </summary>
 [DisallowConcurrentExecution]
 internal sealed class EpicCheckJob(
@@ -70,15 +70,14 @@ internal sealed class CleanupJob(
 }
 
 /// <summary>
-/// Расписание задач. Интервал проверки Epic хранится в настройках БД, поэтому триггер ставится
-/// после готовности БД. <see cref="RescheduleEpicCheckAsync"/> пригодится, когда интервал начнут менять
-/// из админ-панели (этап 3, DESIGN.md §7.4).
+/// Расписание задач при старте. Интервал проверки Epic хранится в настройках БД, поэтому триггер ставится
+/// после готовности БД. Дальше интервал меняет Owner из админ-панели (<see cref="QuartzEpicCheckScheduler"/>).
 /// </summary>
 internal sealed class JobScheduler(
     ISchedulerFactory schedulerFactory,
     IServiceScopeFactory scopeFactory,
     DatabaseReadiness readiness,
-    ILogger<JobScheduler> logger) : BackgroundService
+    QuartzEpicCheckScheduler epicCheckScheduler) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -91,7 +90,7 @@ internal sealed class JobScheduler(
                 .EpicCheckInterval;
         }
 
-        await RescheduleEpicCheckAsync(interval, stoppingToken);
+        await epicCheckScheduler.ScheduleOnStartupAsync(interval, stoppingToken);
 
         var scheduler = await schedulerFactory.GetScheduler(stoppingToken);
         var cleanup = TriggerBuilder.Create()
@@ -104,28 +103,5 @@ internal sealed class JobScheduler(
         {
             await scheduler.ScheduleJob(cleanup, cancellationToken: stoppingToken);
         }
-    }
-
-    /// <summary>Проверка Epic сразу и далее с интервалом <paramref name="interval"/>.</summary>
-    public async Task RescheduleEpicCheckAsync(TimeSpan interval, CancellationToken cancellationToken)
-    {
-        var scheduler = await schedulerFactory.GetScheduler(cancellationToken);
-        var trigger = TriggerBuilder.Create()
-            .WithIdentity(EpicCheckJob.TriggerKey)
-            .ForJob(EpicCheckJob.Key)
-            .StartNow()
-            .WithSimpleSchedule(schedule => schedule.WithInterval(interval).RepeatForever())
-            .Build();
-
-        if (await scheduler.Exists(EpicCheckJob.TriggerKey, cancellationToken))
-        {
-            await scheduler.RescheduleJob(EpicCheckJob.TriggerKey, trigger, cancellationToken);
-        }
-        else
-        {
-            await scheduler.ScheduleJob(trigger, cancellationToken: cancellationToken);
-        }
-
-        logger.LogInformation("Epic check scheduled every {Interval}", interval);
     }
 }

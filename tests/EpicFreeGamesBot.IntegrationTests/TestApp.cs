@@ -27,6 +27,8 @@ internal sealed class TestApp : IAsyncDisposable
 
     public FakeEpicClient Epic { get; } = new();
 
+    public RecordingEpicCheckScheduler Scheduler { get; } = new();
+
     public IServiceProvider Services => _factory.Services;
 
     /// <summary>Фейковый токен: им тесты подписывают initData Mini App. В Telegram с ним не ходим.</summary>
@@ -73,6 +75,8 @@ internal sealed class TestApp : IAsyncDisposable
             services.AddSingleton<IBotMessenger>(_ => app!.Messenger);
             services.RemoveAll<IEpicGamesClient>();
             services.AddSingleton<IEpicGamesClient>(_ => app!.Epic);
+            services.RemoveAll<IEpicCheckScheduler>();
+            services.AddSingleton<IEpicCheckScheduler>(_ => app!.Scheduler);
 
             // С токеном поднялся бы настоящий long polling — в тестах он не нужен.
             var polling = services.Single(service => service.ImplementationType == typeof(TelegramPollingService));
@@ -203,4 +207,52 @@ internal sealed class FakeEpicClient : IEpicGamesClient
         new(new EpicGameData(title, "ns-" + title, "id-" + title, title.ToLowerInvariant(), $"https://img/{title}.jpg"),
             startsAt,
             startsAt + duration);
+}
+
+/// <summary>Планировщик проверок Epic без Quartz: запоминает перепланировки и ручные запуски.</summary>
+internal sealed class RecordingEpicCheckScheduler : IEpicCheckScheduler
+{
+    private readonly Lock _sync = new();
+    private readonly List<TimeSpan> _reschedules = [];
+
+    public int Triggered { get; private set; }
+
+    public DateTime? NextCheck { get; set; }
+
+    public IReadOnlyList<TimeSpan> Reschedules
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return [.. _reschedules];
+            }
+        }
+    }
+
+    public bool IsEnabled => true;
+
+    public Task<DateTime?> GetNextCheckAsync(CancellationToken cancellationToken) => Task.FromResult(NextCheck);
+
+    public Task<bool> IsCheckRunningAsync(CancellationToken cancellationToken) => Task.FromResult(false);
+
+    public Task<bool> TriggerNowAsync(CancellationToken cancellationToken)
+    {
+        lock (_sync)
+        {
+            Triggered++;
+        }
+
+        return Task.FromResult(true);
+    }
+
+    public Task RescheduleAsync(TimeSpan interval, CancellationToken cancellationToken)
+    {
+        lock (_sync)
+        {
+            _reschedules.Add(interval);
+        }
+
+        return Task.CompletedTask;
+    }
 }

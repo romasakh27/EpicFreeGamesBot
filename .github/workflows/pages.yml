@@ -1,6 +1,6 @@
 # Фронт Mini App (web/) → GitHub Pages (DESIGN.md §9).
 # Однократно: Settings → Pages → Source: GitHub Actions;
-# Settings → Secrets and variables → Actions → Variables: API_BASE_URL = https://<домен ngrok>.
+# Settings → Secrets and variables → Actions → Variables (или Secrets): API_BASE_URL = https://<домен ngrok>.
 name: Pages
 
 on:
@@ -38,20 +38,25 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
+      # Адрес API не секрет (он попадает в собранный фронт), но принимаем его и из Variables, и из Secrets.
       - name: Check API address
         env:
-          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          API_BASE_URL: ${{ vars.API_BASE_URL || secrets.API_BASE_URL }}
         run: |
           if [ -z "$API_BASE_URL" ]; then
-            echo "::error::Repository variable API_BASE_URL is not set (https://<ngrok domain>)"
+            echo "::error::API_BASE_URL is not set (Settings → Secrets and variables → Actions → Variables: https://<ngrok domain>)"
             exit 1
           fi
+          case "$API_BASE_URL" in
+            https://*) ;;
+            *) echo "::error::API_BASE_URL must start with https://"; exit 1 ;;
+          esac
 
       - run: npm ci
 
       - run: npm run build
         env:
-          VITE_API_BASE_URL: ${{ vars.API_BASE_URL }}
+          VITE_API_BASE_URL: ${{ vars.API_BASE_URL || secrets.API_BASE_URL }}
 
       - uses: actions/upload-pages-artifact@v5
         with:

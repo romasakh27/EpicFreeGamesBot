@@ -8,7 +8,8 @@
 - Ветка `stage-2-mini-app`. Бэкенд: проверка `initData` (`TelegramInitData`), схема аутентификации `tma`, политики User/Admin/Owner, CORS по `MiniApp:Url`, эндпоинты `/api/me`, `/api/me/notifications`, `/api/my/games`, `/api/giveaways`, режим обслуживания для API, кнопка меню бота при старте, подсказка про Mini App в `/start` и `/help`.
 - Фронт `web/`: React 19 + Vite 8 + `@telegram-apps/sdk-react` 3; вкладки Коллекция / Игнор / Раздачи / Профиль. Публикация — `pages.yml`, в CI добавлена задача линта и сборки фронта; `MiniApp__Url` в compose.
 - Тесты: 93 (82 юнит + 11 интеграционных), все зелёные. Фронт: lint и build проходят. Решения 32–34 в DESIGN.
-- Не проверено: туннель ngrok, публикация на Pages, работа фронта внутри Telegram — нужны домен ngrok, настройки GitHub и секреты владельца (handoff.md §4.6). Ветка не влита.
+- Владелец дал Claude доступ к `.env` и user-secrets **на домашнем ПК** (с условием потом перевыпустить секреты — напоминание за Claude). Заполнены `MINIAPP_URL`, user-secrets; весь стек запущен в контейнерах (`podman compose --profile tunnel up -d --build app ngrok`). Схема `dotnet run` + ngrok в контейнере не работает (Kestrel на localhost). Туннель и CORS-preflight через ngrok проверены. Владелец заново стал Owner через `/claim` (база на домашнем ПК новая). Владелец включил Pages (GitHub Actions) и добавил `API_BASE_URL`.
+- По решению владельца ветка влита в `main` до ручной проверки: Pages публикует только из `main`. Ручная проверка в Telegram — на опубликованной версии.
 
 ## 2026-12-02 — подготовка к переезду на домашний ПК
 

@@ -3,6 +3,8 @@
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
+# Коммит сборки: попадает в версию приложения («1.0.0+abcdef1» в статусе бота). CI передаёт github.sha.
+ARG SOURCE_REVISION=
 WORKDIR /repo
 
 # Сначала только файлы, влияющие на restore, — чтобы кэшировать слой с пакетами.
@@ -15,7 +17,8 @@ RUN dotnet restore src/EpicFreeGamesBot.Host/EpicFreeGamesBot.Host.csproj
 
 COPY src/ src/
 RUN dotnet publish src/EpicFreeGamesBot.Host/EpicFreeGamesBot.Host.csproj \
-    -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
+    -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false \
+    /p:SourceRevisionId=$SOURCE_REVISION
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app

@@ -20,6 +20,7 @@ ngrok.yml
 **/.dockerignore
 **/Dockerfile*
 compose.yaml
+deploy/
 .github/
 docs/
 tests/

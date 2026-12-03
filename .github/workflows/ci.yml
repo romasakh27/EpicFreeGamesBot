@@ -88,3 +88,56 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down -v
+
+      # Серверный стек (deploy/): синтаксис compose и скриптов. Сам сервер CI не трогает (pull-модель CD).
+      - name: Validate server deployment files
+        run: |
+          cp deploy/.env.example deploy/.env
+          sed -i 's/^\(POSTGRES_PASSWORD\|TELEGRAM_BOT_TOKEN\|MINIAPP_URL\|NGROK_AUTHTOKEN\|NGROK_DOMAIN\)=$/\1=ci-placeholder/' deploy/.env
+          docker compose -f deploy/compose.yaml config --quiet
+          shellcheck deploy/*.sh
+
+  # Образ для сервера (docs/kb/deployment.md): только из main и только после зелёных тестов, сборки фронта и smoke-теста.
+  # Сервер сам забирает новый latest по таймеру — с GitHub на сервер ничего не приходит.
+  publish:
+    name: Publish image to GHCR
+    needs: [dotnet, web, compose]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Image name
+        id: image
+        # Имя в GHCR — только строчными буквами.
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/epic-free-games-bot" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=raw,value=latest
+            type=sha,prefix=sha-
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: src/EpicFreeGamesBot.Host/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: SOURCE_REVISION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

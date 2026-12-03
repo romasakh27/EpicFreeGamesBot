@@ -1,0 +1,11 @@
+# Обновление Epic Free Games Bot до последнего образа из GHCR (docs/kb/deployment.md).
+# Путь /opt/epic-free-games-bot подставляет install-systemd.sh — каталог, где лежит репозиторий.
+[Unit]
+Description=Epic Free Games Bot: update to the latest image
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/epic-free-games-bot/deploy
+ExecStart=/opt/epic-free-games-bot/deploy/update.sh

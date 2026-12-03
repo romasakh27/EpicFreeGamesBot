@@ -504,3 +504,9 @@ $RECYCLE.BIN/
 !backups/
 backups/*
 !backups/.gitkeep
+
+# Server deployment (deploy/): dumps and update state stay on the server
+!deploy/backups/
+deploy/backups/*
+!deploy/backups/.gitkeep
+deploy/state/

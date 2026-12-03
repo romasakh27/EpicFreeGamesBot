@@ -36,11 +36,11 @@ git push в main
 
 ## Однократная подготовка GitHub
 
-1. Влить ветку с CI/CD в `main` → job `publish` создаст пакет `epic-free-games-bot` в GHCR.
-2. **Сделать пакет публичным** (по умолчанию он приватный): GitHub → профиль → Packages → `epic-free-games-bot` →
-   Package settings → Change visibility → Public. Тогда сервер скачивает образ без логина. Секретов в образе нет:
-   они передаются только через `deploy/.env`.
-   Если пакет оставить приватным, на сервере нужен `docker login ghcr.io` с личным токеном (права `read:packages`).
+1. **Сделано 2026-12-03:** CI/CD влит в `main`, job `publish` создал пакет `epic-free-games-bot` в GHCR (теги `latest`, `sha-1d41caa`).
+2. **Пакет публичный** — проверено 2026-12-03: манифест `latest` отдаётся анонимно (видимость, судя по всему, унаследована от
+   публичного репозитория). Сервер скачивает образ без логина. Секретов в образе нет: они передаются только через `deploy/.env`.
+   Если пакет когда-нибудь станет приватным: GitHub → профиль → Packages → `epic-free-games-bot` → Package settings →
+   Change visibility → Public, либо на сервере `docker login ghcr.io` с личным токеном (права `read:packages`).
 
 ## Первая установка на сервере
 

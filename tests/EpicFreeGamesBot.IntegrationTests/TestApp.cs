@@ -114,7 +114,29 @@ internal sealed class RecordingMessenger : IBotMessenger
     private readonly List<SentMessage> _sent = [];
     private readonly List<(long ChatId, int MessageId, IReadOnlyList<IReadOnlyList<InlineButton>>? Buttons)> _edits = [];
     private readonly List<(string CallbackQueryId, string? Text)> _answers = [];
+    private readonly List<(long ChatId, BotDocument Document)> _documents = [];
     private int _nextId = 1;
+
+    public IReadOnlyList<(long ChatId, BotDocument Document)> Documents
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return [.. _documents];
+            }
+        }
+    }
+
+    public Task SendDocumentAsync(long chatId, BotDocument document, CancellationToken cancellationToken)
+    {
+        lock (_sync)
+        {
+            _documents.Add((chatId, document));
+        }
+
+        return Task.CompletedTask;
+    }
 
     public IReadOnlyList<SentMessage> Sent
     {

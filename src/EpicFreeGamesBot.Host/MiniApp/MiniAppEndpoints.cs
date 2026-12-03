@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 namespace EpicFreeGamesBot.Host.MiniApp;
 
 /// <summary>API пользовательской части Mini App (DESIGN.md §4.3, §7.3), префикс <c>/api</c>.</summary>
-public static class MiniAppEndpoints
+public static partial class MiniAppEndpoints
 {
     public sealed record NotificationsRequest(bool? Enabled);
 
@@ -26,6 +26,7 @@ public static class MiniAppEndpoints
         api.MapPut("/my/games/{gameId:guid}", SetGameStatus);
         api.MapDelete("/my/games/{gameId:guid}", ClearGameStatus);
         api.MapGet("/giveaways", GetCatalog);
+        MapExcel(api);
 
         return app;
     }

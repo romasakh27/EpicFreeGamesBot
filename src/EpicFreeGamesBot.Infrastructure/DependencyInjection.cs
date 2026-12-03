@@ -1,5 +1,6 @@
 using EpicFreeGamesBot.Application.Abstractions;
 using EpicFreeGamesBot.Application.Admin;
+using EpicFreeGamesBot.Application.Excel;
 using EpicFreeGamesBot.Application.MiniApp;
 using EpicFreeGamesBot.Domain.Games;
 using EpicFreeGamesBot.Domain.Giveaways;
@@ -7,6 +8,7 @@ using EpicFreeGamesBot.Domain.SeedWork;
 using EpicFreeGamesBot.Domain.Settings;
 using EpicFreeGamesBot.Domain.Users;
 using EpicFreeGamesBot.Infrastructure.Epic;
+using EpicFreeGamesBot.Infrastructure.Excel;
 using EpicFreeGamesBot.Infrastructure.Persistence;
 using EpicFreeGamesBot.Infrastructure.Scheduling;
 using EpicFreeGamesBot.Infrastructure.Telegram;
@@ -69,6 +71,7 @@ public static class DependencyInjection
         services.AddScoped<IEpicCheckLog, EpicCheckLog>();
         services.AddScoped<IMiniAppQueries, MiniAppQueries>();
         services.AddScoped<IAdminQueries, AdminQueries>();
+        services.AddSingleton<IExcelService, ClosedXmlExcelService>();
 
         services.AddSingleton<DatabaseReadiness>();
         services.AddHostedService<DatabaseInitializer>();

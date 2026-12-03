@@ -11,12 +11,12 @@ public static class DisplayTime
     public static string ZoneLabel(string timeZoneId) =>
         timeZoneId == "Asia/Tashkent" ? "Ташкент" : timeZoneId;
 
-    public static string Format(DateTime utc, string timeZoneId)
-    {
-        var local = TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out var zone)
-            ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone)
-            : utc;
+    public static string Format(DateTime utc, string timeZoneId) =>
+        ToLocal(utc, timeZoneId).ToString("dd.MM.yyyy HH:mm", Russian);
 
-        return local.ToString("dd.MM.yyyy HH:mm", Russian);
-    }
+    /// <summary>Местное время пояса; неизвестный пояс — без перевода (UTC).</summary>
+    public static DateTime ToLocal(DateTime utc, string timeZoneId) =>
+        TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out var zone)
+            ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone)
+            : DateTime.SpecifyKind(utc, DateTimeKind.Unspecified);
 }

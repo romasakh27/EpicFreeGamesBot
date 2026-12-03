@@ -76,6 +76,17 @@ public static class BotTexts
 
     public const string AdminRevoked = "Роль администратора снята.";
 
+    /// <summary>Подпись к шаблону Excel (HTML).</summary>
+    public const string ExcelTemplateCaption =
+        "📄 <b>Шаблон для импорта</b>\n" +
+        "Одна игра — одна строка. «Название» обязательно, «Ссылка на Epic» — по желанию, " +
+        "«Статус» — «Коллекция» (если пусто) или «Игнор».\n" +
+        "Заполните и загрузите файл в Mini App: Профиль → Excel → «Загрузить файл».";
+
+    /// <summary>Подпись к экспорту Excel (HTML).</summary>
+    public static string ExcelExportCaption(int collection, int ignored) =>
+        $"📤 <b>Экспорт</b>: в коллекции {collection}, в игноре {ignored}.";
+
     /// <summary>Ответ пользователю без доступа: по статусу заявки (DESIGN.md §3.2).</summary>
     public static string ForStatus(UserStatus status) =>
         status == UserStatus.Rejected ? Rejected

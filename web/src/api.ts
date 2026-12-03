@@ -46,6 +46,15 @@ export interface CatalogPage {
   total: number
 }
 
+// Excel (DESIGN.md §4.5)
+
+export interface ImportReport {
+  added: number
+  alreadyHad: number
+  failed: number
+  errors: { row: number; reason: string }[]
+}
+
 // Админ-панель (DESIGN.md §4.4)
 
 export type UserStatus = 'pending' | 'approved' | 'rejected' | 'blocked'
@@ -127,7 +136,9 @@ export function createApi(initData: string) {
       // Бесплатный ngrok иначе отдаёт HTML-страницу с предупреждением вместо ответа API.
       'ngrok-skip-browser-warning': '1',
     }
-    if (body !== undefined) {
+    // FormData (загрузка файла): Content-Type с границей multipart выставит сам браузер.
+    const isForm = body instanceof FormData
+    if (body !== undefined && !isForm) {
       headers['Content-Type'] = 'application/json'
     }
 
@@ -136,7 +147,7 @@ export function createApi(initData: string) {
       response = await fetch(baseUrl + path, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       })
     } catch {
       throw new ApiError(0, 'Сервер недоступен')
@@ -158,6 +169,16 @@ export function createApi(initData: string) {
     setStatus: (gameId: string, status: GameStatus) => request<void>('PUT', `/api/my/games/${gameId}`, { status }),
     clearStatus: (gameId: string) => request<void>('DELETE', `/api/my/games/${gameId}`),
     catalog: (q: string, page: number) => request<CatalogPage>('GET', `/api/giveaways?${query({ q, page: String(page) })}`),
+
+    excel: {
+      sendTemplate: () => request<void>('POST', '/api/excel/template'),
+      sendExport: () => request<void>('POST', '/api/excel/export'),
+      importFile: (file: File) => {
+        const form = new FormData()
+        form.append('file', file)
+        return request<ImportReport>('POST', '/api/excel/import', form)
+      },
+    },
 
     admin: {
       users: (status?: UserStatus) =>

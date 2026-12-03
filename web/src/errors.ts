@@ -25,9 +25,9 @@ export function describeError(error: unknown): ErrorText {
   }
 }
 
-/** Ошибка действия в админ-панели: здесь важнее текст сервера («Недостаточно прав», «Недоступно для статуса»). */
+/** Ошибка действия (админ-панель, Excel): здесь важнее текст сервера («Недостаточно прав», «Нужен файл .xlsx»). */
 export function describeActionError(error: unknown): ErrorText {
-  if (error instanceof ApiError && [400, 403, 404, 409].includes(error.status)) {
+  if (error instanceof ApiError && [400, 403, 404, 409, 413].includes(error.status)) {
     return { title: 'Не получилось', text: error.message }
   }
 

@@ -1,3 +1,2 @@
-# Скрипты и юниты для Linux-сервера — всегда с LF, даже при checkout на Windows (core.autocrlf).
+# Скрипты для Linux-сервера и CI — всегда с LF, даже при checkout на Windows (core.autocrlf).
 *.sh text eol=lf
-deploy/systemd/* text eol=lf

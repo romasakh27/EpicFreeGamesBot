@@ -1,0 +1,7 @@
+name: bad
+on: push
+jobs:
+  deploy:
+    runs-on: [self-hosted, epic-free-games-bot]
+    steps:
+      - run: echo deploy

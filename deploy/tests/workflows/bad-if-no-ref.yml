@@ -1,0 +1,8 @@
+name: bad
+on: push
+jobs:
+  deploy:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: self-hosted
+    steps:
+      - run: echo deploy

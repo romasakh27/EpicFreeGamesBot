@@ -8,9 +8,11 @@ on:
 permissions:
   contents: read
 
+# Новый прогон отменяет прежний только в ветках и PR. В main прогоны не отменяются: идущая выкладка
+# доходит до конца (откат и замок — в deploy/update.sh), а следующий прогон ждёт своей очереди.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   dotnet:
@@ -89,49 +91,103 @@ jobs:
         if: always()
         run: docker compose down -v
 
-      # Серверный стек (deploy/): синтаксис compose и скриптов. Сам сервер CI не трогает (pull-модель CD).
+      # Серверный стек (deploy/): синтаксис compose. Скрипты выкладки проверяет задача lint.
       - name: Validate server deployment files
         run: |
           cp deploy/.env.example deploy/.env
           sed -i 's/^\(POSTGRES_PASSWORD\|TELEGRAM_BOT_TOKEN\|MINIAPP_URL\|NGROK_AUTHTOKEN\|NGROK_DOMAIN\)=$/\1=ci-placeholder/' deploy/.env
           docker compose -f deploy/compose.yaml config --quiet
-          shellcheck deploy/*.sh
 
-  # Образ для сервера (docs/kb/deployment.md): только из main и только после зелёных тестов, сборки фронта и smoke-теста.
-  # Сервер сам забирает новый latest по таймеру — с GitHub на сервер ничего не приходит.
+  # Скрипты выкладки и защита self-hosted runner (docs/kb/deployment.md): shellcheck и actionlint закреплённых версий
+  # (архивы сверяются по SHA-256), проверка workflow (deploy/check-workflows.py), режим 100755 у *.sh,
+  # поиск похожих на секреты строк в docs/ и deploy/, тесты deploy/tests/run.sh с заглушками docker, curl, git.
+  lint:
+    name: Deploy scripts and runner protection
+    runs-on: ubuntu-latest
+    env:
+      SHELLCHECK_VERSION: v0.11.0
+      SHELLCHECK_SHA256: 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Install shellcheck and actionlint
+        run: |
+          bin="$RUNNER_TEMP/bin"
+          mkdir -p "$bin"
+          curl -fsSL -o "$RUNNER_TEMP/shellcheck.tar.xz" \
+            "https://github.com/koalaman/shellcheck/releases/download/${SHELLCHECK_VERSION}/shellcheck-${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          echo "${SHELLCHECK_SHA256}  $RUNNER_TEMP/shellcheck.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/shellcheck.tar.xz" -C "$RUNNER_TEMP"
+          install -m 755 "$RUNNER_TEMP/shellcheck-${SHELLCHECK_VERSION}/shellcheck" "$bin/shellcheck"
+          curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$bin" actionlint
+          echo "$bin" >>"$GITHUB_PATH"
+
+      - name: shellcheck
+        run: |
+          shellcheck --version
+          git ls-files -z -- '*.sh' | xargs -0 shellcheck
+
+      - name: actionlint
+        run: |
+          actionlint -version
+          actionlint -config-file deploy/actionlint.yaml
+
+      - name: Self-hosted runner protection
+        run: |
+          python3 -c 'import yaml' 2>/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q python3-yaml; }
+          bash deploy/tests/check-workflows.sh
+
+      - name: Script modes and secret-like strings
+        run: bash deploy/lint-repo.sh
+
+      - name: Deploy script tests
+        run: bash deploy/tests/run.sh
+
+      - name: Deploy script tests (extra)
+        run: bash deploy/tests/extra-run.sh
+
+  # Образ для сервера (docs/kb/deployment.md): только из main и только после зелёных тестов, сборки фронта,
+  # smoke-теста и lint. На сервер его ставит задача deploy ниже.
   publish:
     name: Publish image to GHCR
-    needs: [dotnet, web, compose]
+    needs: [dotnet, web, compose, lint]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Image name
         id: image
         # Имя в GHCR — только строчными буквами.
         run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/epic-free-games-bot" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ steps.image.outputs.name }}
           tags: |
             type=raw,value=latest
             type=sha,prefix=sha-
 
-      - uses: docker/build-push-action@v7
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: src/EpicFreeGamesBot.Host/Dockerfile
@@ -141,3 +197,29 @@ jobs:
           build-args: SOURCE_REVISION=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Выкладка на сервер (docs/kb/deployment.md): self-hosted runner на сервере ставит образ sha-<7> этого коммита
+  # через deploy/runner-deploy.sh → deploy/update.sh (бэкап, /health/ready, откат). Защита публичного репозитория:
+  # только push в main (if ниже, его проверяет deploy/check-workflows.py), окружение production (только main),
+  # секреты не передаются, ставится только последний коммит main (re-run старого прогона завершится кодом 64).
+  deploy:
+    name: Выкладка на сервер
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, epic-free-games-bot]
+    environment: production
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Deploy sha-<commit> to the server
+        env:
+          DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '/opt/epic-free-games-bot' }}
+        run: bash deploy/runner-deploy.sh

@@ -1,0 +1,8 @@
+name: bad
+on: [push, pull_request]
+jobs:
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'pull_request'
+    runs-on: [self-hosted, epic-free-games-bot]
+    steps:
+      - run: echo deploy

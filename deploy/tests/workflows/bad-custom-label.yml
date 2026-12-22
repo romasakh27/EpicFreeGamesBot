@@ -1,0 +1,8 @@
+# Метка runner без self-hosted — всё равно попадёт на сервер.
+name: bad
+on: pull_request
+jobs:
+  deploy:
+    runs-on: epic-free-games-bot
+    steps:
+      - run: echo deploy

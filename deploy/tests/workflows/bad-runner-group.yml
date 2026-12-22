@@ -1,0 +1,8 @@
+name: bad
+on: pull_request
+jobs:
+  deploy:
+    runs-on:
+      group: servers
+    steps:
+      - run: echo deploy

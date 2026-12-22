@@ -17,8 +17,8 @@
 | `.github/workflows/ci.yml` | CI: сборка и тесты .NET; линт и сборка `web/`; образ и compose-smoke |
 | `.github/workflows/pages.yml` | Публикация `web/` на GitHub Pages (push в `main` с изменениями в `web/**` или вручную) |
 | `web/` | Mini App: React + TypeScript + Vite. Карта файлов — `web/README.md` |
-| `deploy/` | Сервер: `compose.yaml` (образ из GHCR), `.env.example`, `update.sh` (автообновление с откатом), `install-systemd.sh`, `systemd/` (таймер). Подробно — `docs/kb/deployment.md` |
-| `.gitattributes` | `*.sh` и юниты systemd — всегда LF |
+| `deploy/` | Сервер: `compose.yaml` (образ из GHCR), `.env.example`, `runner-deploy.sh` (шаг задачи «Выкладка на сервер» на self-hosted runner), `update.sh` (установка `sha-<7>` с бэкапом и откатом), `check-workflows.py` и `lint-repo.sh` (проверки задачи `lint`), `tests/` (тесты с заглушками). Подробно — `docs/kb/deployment.md` |
+| `.gitattributes` | `*.sh` — всегда LF |
 
 ## src/EpicFreeGamesBot.Domain — модель (DESIGN §6)
 

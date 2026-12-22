@@ -1,0 +1,10 @@
+name: bad
+on: pull_request
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, self-hosted]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: echo test

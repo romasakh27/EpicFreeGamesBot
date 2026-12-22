@@ -1,7 +1,8 @@
 # Прод на локальном сервере (DESIGN.md §9, docs/kb/deployment.md).
 # В отличие от compose.yaml в корне (разработка и CI), приложение здесь не собирается, а берётся готовым образом
-# из GitHub Container Registry: его публикует CI после зелёных тестов на main. Обновляет update.sh по таймеру systemd.
-# Значения — из deploy/.env (шаблон — deploy/.env.example).
+# из GitHub Container Registry: его публикует CI после зелёных тестов на main. Ставит его update.sh, которую
+# запускает задача «Выкладка на сервер» на self-hosted runner; на сервере этот файл лежит в каталоге выкладки.
+# Значения — из .env рядом (шаблон — deploy/.env.example); тег образа update.sh передаёт через окружение.
 
 name: epic-free-games-bot
 
@@ -57,7 +58,7 @@ services:
     ports:
       - "127.0.0.1:4040:4040"
 
-  # Ежедневный бэкап: pg_dump в deploy/backups, хранение 14 дней. update.sh делает ещё один перед каждым обновлением.
+  # Ежедневный бэкап: pg_dump в backups/ каталога выкладки, хранение 14 дней. update.sh делает ещё один перед каждым обновлением.
   backup:
     image: postgres:18-alpine
     restart: unless-stopped

@@ -6,8 +6,9 @@
 | Путь | В git? | Назначение |
 |---|---|---|
 | `.env` | нет (`.gitignore`) | Переменные для `compose.yaml`. Новые имена — по `.env.example`. Старые (`TelegramConstant__BotToken`, `NGROK_AUTHTOKEN`, `NGROK_APIKEY`) видны в истории `compose.yaml` |
-| `deploy/.env` (на сервере) | нет (`.gitignore`) | Переменные серверного стека `deploy/compose.yaml`, по `deploy/.env.example`. Права `600` |
-| `deploy/backups/*.dump` (на сервере) | нет | Дампы базы — данные пользователей |
+| `<каталог выкладки>/.env` на сервере (по умолчанию `/opt/epic-free-games-bot/.env`); локально `deploy/.env`, если есть | нет (`.gitignore`) | Переменные серверного стека `deploy/compose.yaml`, по `deploy/.env.example`. Права `600` |
+| `<каталог выкладки>/backups/*.dump` на сервере (по умолчанию `/opt/epic-free-games-bot/backups/`) | нет | Дампы базы — данные пользователей. Каталог `700` |
+| `<каталог выкладки>/state/` на сервере (по умолчанию `/opt/epic-free-games-bot/state/`) | нет | Логи сбоев: `last-run.log` (вывод docker), `last-failure.log` (логи `app`) — могут содержать данные пользователей и фрагменты конфигурации. Каталог `700` |
 | `ngrok.yml` | нет, с 2026-12-02 в `.gitignore`; старые версии есть в истории git | Конфиг туннеля ngrok старого стека. Может содержать authtoken |
 | `EpicFreeGamesBot.API/appsettings*.json` | удалены на этапе 0, **остались в истории git** (до `b6246b6`) | Конфигурация прототипа. Не открывать даже через `git show` |
 | user-secrets проекта Host (`UserSecretsId=epic-free-games-bot-host`, хранятся в профиле пользователя вне репозитория) | нет | Локальные секреты разработчика, например строка подключения |

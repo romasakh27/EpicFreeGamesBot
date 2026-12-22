@@ -1,0 +1,5 @@
+# Настройки actionlint для задачи lint в CI: actionlint -config-file deploy/actionlint.yaml
+self-hosted-runner:
+  # Метка self-hosted runner на сервере (docs/kb/deployment.md).
+  labels:
+    - epic-free-games-bot

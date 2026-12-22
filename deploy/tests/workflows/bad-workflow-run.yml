@@ -1,0 +1,9 @@
+name: bad
+on:
+  workflow_run:
+    workflows: [CI]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo test

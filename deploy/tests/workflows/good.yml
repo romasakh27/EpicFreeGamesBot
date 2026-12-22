@@ -1,0 +1,15 @@
+# Допустимо: self-hosted только на push в main, остальное — машины GitHub.
+name: good
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo test
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, epic-free-games-bot]
+    steps:
+      - run: echo deploy

@@ -239,6 +239,16 @@ ok "AC-5 backup kept" test "$(cat "$deploy_dir/backups/a.dump")" == keep
 ok "AC-5 .env kept" same_file "$deploy_dir/.env" "$case_dir/env-before"
 ok "AC-5 no temp files left" test -z "$(find "$deploy_dir" -maxdepth 2 -name '.install.*' -o -name '*.tmp' | head -1)"
 
+# PID родителя: в Linux — поле PPid в /proc/PID/status, в Git Bash — файл /proc/PID/ppid.
+# Процесс мог уже завершиться — тогда вывод пустой и код 0.
+parent_pid() {
+  if [[ -r "/proc/$1/ppid" ]]; then
+    cat "/proc/$1/ppid" 2>/dev/null || true
+  else
+    awk '$1 == "PPid:" { print $2 }' "/proc/$1/status" 2>/dev/null || true
+  fi
+}
+
 # --- AC-8/AC-9: TERM на runner-deploy во время переключения ----------------------------------------------------------
 new_case "AC-8 TERM to runner-deploy while switching"
 add_image "$OLD" "$ID_OLD"
@@ -252,7 +262,7 @@ pid=$!
 for _ in $(seq 1 100); do if calls_have "--force-recreate app | APP_IMAGE=$NEW"; then break; fi; sleep 0.1; done
 children=()
 for d in /proc/[0-9]*; do
-  if [[ "$(cat "$d/ppid" 2>/dev/null)" == "$pid" ]]; then children+=("${d#/proc/}"); fi
+  if [[ "$(parent_pid "${d#/proc/}")" == "$pid" ]]; then children+=("${d#/proc/}"); fi
 done
 ok "AC-8 TERM: update.sh child found" test "${#children[@]}" -gt 0
 kill -TERM "$pid" "${children[@]}" 2>/dev/null
@@ -354,10 +364,13 @@ new_case "AC-5 modes of state, backups, incoming"
 rmdir "$deploy_dir/state" "$deploy_dir/backups" "$deploy_dir/incoming" 2>/dev/null || true
 run_deploy
 ok "AC-5 modes: code 0" rc_is 0
-if [[ "$(stat -c %a "$deploy_dir/state")" == 700 ]]; then
+# Пропуск — только если сама файловая система не хранит права (NTFS в Git Bash), а не по результату выкладки.
+mkdir "$case_dir/mode-probe"
+chmod 700 "$case_dir/mode-probe"
+if [[ "$(stat -c %a "$case_dir/mode-probe")" == 700 ]]; then
   for d in state backups incoming; do ok "AC-5 mode 700 on $d" test "$(stat -c %a "$deploy_dir/$d")" == 700; done
 else
-  echo "note: filesystem does not keep POSIX modes (got $(stat -c %a "$deploy_dir/state")), mode 700 not verified"
+  echo "note: filesystem does not keep POSIX modes, mode 700 not verified"
 fi
 ok "AC-5 chmod 700 in runner-deploy.sh" grep -q 'chmod 700 .*state.*incoming.*backups' "$deploy_src/runner-deploy.sh"
 
